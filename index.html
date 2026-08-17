@@ -1,0 +1,5500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Idle Shooter V7</title>
+
+<style>
+*{
+    box-sizing:border-box;
+}
+
+html,body{
+    margin:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    font-family:Arial,sans-serif;
+    background:#071108;
+    color:white;
+}
+
+/* =========================================================
+   START SCREEN
+========================================================= */
+
+#startScreen{
+    position:fixed;
+    inset:0;
+    z-index:1000;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    background:
+        radial-gradient(circle at center,#315d2d 0,#172d18 35%,#071008 80%);
+}
+
+.startGrass{
+    position:absolute;
+    inset:0;
+    opacity:.35;
+    background:
+        repeating-linear-gradient(
+            115deg,
+            transparent 0 8px,
+            rgba(120,180,80,.18) 9px 11px,
+            transparent 12px 22px
+        );
+}
+
+.startBox{
+    position:relative;
+    z-index:2;
+    width:min(600px,90vw);
+    padding:45px;
+    text-align:center;
+    background:rgba(9,20,11,.9);
+    border:2px solid #75b85d;
+    border-radius:20px;
+    box-shadow:
+        0 0 50px rgba(80,160,70,.4),
+        inset 0 0 30px rgba(0,0,0,.5);
+}
+
+.startTitle{
+    margin:0;
+    font-size:58px;
+    letter-spacing:5px;
+    text-shadow:0 5px 20px #000;
+}
+
+.startSubtitle{
+    color:#a9d49c;
+    margin:12px 0 30px;
+}
+
+.startWeapon{
+    width:280px;
+    height:110px;
+    margin:20px auto;
+    position:relative;
+}
+
+.startWeaponBody{
+    position:absolute;
+    width:180px;
+    height:48px;
+    left:45px;
+    top:28px;
+    background:linear-gradient(#303a30,#111711);
+    border:2px solid #687266;
+    border-radius:9px;
+    transform:skewX(-8deg);
+}
+
+.startWeaponBarrel{
+    position:absolute;
+    width:110px;
+    height:12px;
+    left:205px;
+    top:45px;
+    background:#171b17;
+    border:2px solid #555b55;
+}
+
+.startWeaponStock{
+    position:absolute;
+    width:65px;
+    height:32px;
+    left:0;
+    top:38px;
+    background:#252b24;
+    border-radius:12px 4px 4px 12px;
+    transform:rotate(-8deg);
+}
+
+.startWeaponGrip{
+    position:absolute;
+    width:22px;
+    height:55px;
+    left:125px;
+    top:62px;
+    background:#171b17;
+    transform:rotate(15deg);
+    border-radius:5px;
+}
+
+.startButton{
+    width:250px;
+    padding:16px;
+    font-size:20px;
+    background:#398a32;
+    border:2px solid #7fce70;
+    border-radius:10px;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.startButton:hover{
+    filter:brightness(1.2);
+    transform:scale(1.03);
+}
+
+/* =========================================================
+   TOP BAR
+========================================================= */
+
+#topbar{
+    height:70px;
+    background:#151d30;
+    border-bottom:2px solid #34456b;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:25px;
+    font-weight:bold;
+    flex-wrap:wrap;
+}
+
+#boostArea{
+    position:absolute;
+    top:8px;
+    left:10px;
+    z-index:200;
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+}
+
+.boostTimer{
+    color:#ffe66d;
+    font-weight:bold;
+    font-size:14px;
+}
+
+.autoSwitch{
+    background:#19233a;
+    border:1px solid #536b94;
+    border-radius:6px;
+    padding:5px 9px;
+    cursor:pointer;
+    color:white;
+    font-weight:bold;
+}
+
+/* =========================================================
+   GAME
+========================================================= */
+
+#game{
+    display:flex;
+    height:calc(100vh - 70px);
+}
+
+#arena{
+    position:relative;
+    flex:1;
+    overflow:hidden;
+    cursor:crosshair;
+    background:
+        radial-gradient(
+            ellipse at center,
+            #3c7434 0,
+            #2e642c 40%,
+            #245125 75%,
+            #183b1c 100%
+        );
+}
+
+#canvas{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+}
+
+/* Grass detail layer */
+
+#grassOverlay{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    opacity:.25;
+    background:
+        repeating-linear-gradient(
+            100deg,
+            transparent 0 18px,
+            rgba(145,200,100,.15) 19px 21px,
+            transparent 22px 38px
+        );
+}
+
+/* =========================================================
+   SIDE PANEL
+========================================================= */
+
+#side{
+    width:360px;
+    background:#111827;
+    border-left:2px solid #34456b;
+    overflow-y:auto;
+    padding:12px;
+}
+
+.panel{
+    background:#19233a;
+    border:1px solid #35466d;
+    border-radius:10px;
+    padding:12px;
+    margin-bottom:12px;
+}
+
+.panel h2{
+    margin:0 0 10px;
+    font-size:18px;
+}
+
+.upgrade{
+    margin-bottom:10px;
+}
+
+.upgradeInfo{
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+}
+
+.value{
+    color:#69ff91;
+    font-weight:bold;
+}
+
+.small{
+    color:#aab5cb;
+    font-size:12px;
+}
+
+button{
+    width:100%;
+    padding:9px;
+    margin-top:6px;
+    border:0;
+    border-radius:7px;
+    background:#3478f6;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:hover:not(:disabled){
+    filter:brightness(1.2);
+}
+
+button:disabled{
+    background:#41495c;
+    color:#888;
+    cursor:not-allowed;
+}
+
+.green{background:#219653}
+.purple{background:#8c3fc5}
+.danger{background:#c93648}
+.admin{background:#d88900}
+.ability{background:#633bb5}
+.tankButton{background:#596c36}
+
+input{
+    width:100%;
+    padding:9px;
+    border-radius:7px;
+    border:1px solid #46577d;
+    background:#0d1424;
+    color:white;
+    margin-top:5px;
+}
+
+.abilityBox{
+    background:#111a2c;
+    border:1px solid #3e5180;
+    border-radius:8px;
+    padding:9px;
+    margin-top:8px;
+}
+
+.abilityTitle{
+    font-weight:bold;
+    color:#ffe66d;
+}
+
+.cooldown{
+    color:#ff9f9f;
+    font-size:12px;
+}
+
+/* =========================================================
+   ARENA UI
+========================================================= */
+
+#hpBar{
+    position:absolute;
+    top:12px;
+    left:50%;
+    transform:translateX(-50%);
+    width:min(500px,60%);
+    height:22px;
+    border:2px solid white;
+    border-radius:20px;
+    background:#292d3b;
+    overflow:hidden;
+    z-index:50;
+}
+
+#hpFill{
+    width:100%;
+    height:100%;
+    background:#2ecc71;
+}
+
+#waveText{
+    position:absolute;
+    top:39px;
+    left:50%;
+    transform:translateX(-50%);
+    z-index:50;
+    font-weight:bold;
+}
+
+#bottomDanger{
+    position:absolute;
+    left:0;
+    bottom:0;
+    width:100%;
+    height:7px;
+    background:#e63946;
+    box-shadow:0 0 15px #e63946;
+    z-index:25;
+}
+
+#message{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    z-index:90;
+    font-size:42px;
+    font-weight:bold;
+    color:#ffe66d;
+    pointer-events:none;
+    display:none;
+    text-align:center;
+    text-shadow:0 3px 12px #000;
+}
+
+#gameOver{
+    display:none;
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,.82);
+    z-index:100;
+    align-items:center;
+    justify-content:center;
+}
+
+#gameOverBox{
+    width:360px;
+    padding:30px;
+    text-align:center;
+    background:#182137;
+    border:2px solid #e63946;
+    border-radius:15px;
+}
+
+#gameOverBox h1{
+    color:#ff5555;
+}
+
+/* =========================================================
+   AD SCREEN
+========================================================= */
+
+#adScreen{
+    display:none;
+    position:absolute;
+    inset:0;
+    z-index:500;
+    align-items:center;
+    justify-content:center;
+    background:rgba(0,0,0,.9);
+}
+
+#adBox{
+    width:420px;
+    max-width:90%;
+    padding:35px;
+    background:#182137;
+    border:2px solid #6479a8;
+    border-radius:15px;
+    text-align:center;
+}
+
+.adLarge{
+    font-size:42px;
+    margin-bottom:15px;
+}
+
+.adText{
+    color:#b8c3d8;
+    margin-bottom:25px;
+}
+
+@media(max-width:800px){
+    #side{
+        width:280px;
+    }
+
+    #topbar{
+        gap:10px;
+        font-size:12px;
+    }
+
+    .startTitle{
+        font-size:38px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- =======================================================
+     START SCREEN
+======================================================= -->
+
+<div id="startScreen">
+
+    <div class="startGrass"></div>
+
+    <div class="startBox">
+
+        <h1 class="startTitle">
+            IDLE SHOOTER V7
+        </h1>
+
+        <p class="startSubtitle">
+            Tactical Idle Battlefield
+        </p>
+
+        <div class="startWeapon">
+            <div class="startWeaponStock"></div>
+            <div class="startWeaponBody"></div>
+            <div class="startWeaponBarrel"></div>
+            <div class="startWeaponGrip"></div>
+        </div>
+
+        <button
+            class="startButton"
+            id="startButton"
+        >
+            ▶ START GAME
+        </button>
+
+    </div>
+</div>
+
+<!-- =======================================================
+     GAME UI
+======================================================= -->
+
+<div id="topbar">
+
+    <div id="boostArea">
+
+        <div class="boostTimer">
+            💰 2× MONEY:
+            <span id="boostTimer">
+                READY
+            </span>
+        </div>
+
+        <button
+            class="autoSwitch"
+            id="autoToggle"
+        >
+            🎯 AUTO AIM: OFF
+        </button>
+
+    </div>
+
+    <div>
+        💰 $<span id="cash">0</span>
+    </div>
+
+    <div>
+        ❤️ <span id="hp">4</span>/
+        <span id="maxHp">4</span>
+    </div>
+
+    <div>
+        🌊 Wave <span id="wave">1</span>
+    </div>
+
+    <div>
+        ♻️ <span id="rebirths">0</span>
+    </div>
+
+    <div>
+        ✨ RP <span id="rp">0</span>
+    </div>
+
+    <div>
+        💎 x<span id="multiplier">1.00</span>
+    </div>
+
+</div>
+
+<div id="game">
+
+<div id="arena">
+
+    <canvas id="canvas"></canvas>
+
+    <div id="grassOverlay"></div>
+
+    <div id="hpBar">
+        <div id="hpFill"></div>
+    </div>
+
+    <div id="waveText">
+        Wave 1
+    </div>
+
+    <div id="bottomDanger"></div>
+
+    <div id="message"></div>
+
+    <!-- AD SCREEN -->
+
+    <div id="adScreen">
+
+        <div id="adBox">
+
+            <div class="adLarge">
+                📺
+            </div>
+
+            <h2>
+                AD TBA
+            </h2>
+
+            <p class="adText">
+                This advertisement is not available yet.
+                For now, pretend you watched one.
+            </p>
+
+            <button
+                class="green"
+                id="closeAd"
+            >
+                ✓ CONTINUE
+            </button>
+
+        </div>
+
+    </div>
+
+    <!-- GAME OVER -->
+
+    <div id="gameOver">
+
+        <div id="gameOverBox">
+
+            <h1>
+                💀 YOU DIED
+            </h1>
+
+            <p>
+                You have to restart the level.
+            </p>
+
+            <p>
+                Temporary Auto Aim is lost.
+            </p>
+
+            <button onclick="restartWave()">
+                🔄 Restart Level
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- =======================================================
+     SIDE
+======================================================= -->
+
+<div id="side">
+
+<div class="panel">
+
+<h2>
+⚔️ Weapon Upgrades
+</h2>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>Damage</span>
+<span class="value" id="damageValue">
+1
+</span>
+</div>
+
+<button id="damageBtn"></button>
+
+</div>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>Fire Rate</span>
+<span class="value" id="fireValue">
+1.00/s
+</span>
+</div>
+
+<button id="fireBtn"></button>
+
+</div>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>Bullet Size</span>
+<span class="value" id="sizeValue">
+10
+</span>
+</div>
+
+<button id="sizeBtn"></button>
+
+</div>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>Bullet Speed</span>
+<span class="value" id="speedValue">
+500
+</span>
+</div>
+
+<button id="speedBtn"></button>
+
+</div>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>🔫 More Shooters</span>
+<span class="value" id="shootersValue">
+1
+</span>
+</div>
+
+<p class="small">
+Each shooter inherits all weapon upgrades.
+</p>
+
+<button id="shooterBtn"></button>
+
+</div>
+
+</div>
+
+<!-- =======================================================
+     SHOTGUN
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+💥 Shotgun
+</h2>
+
+<p class="small">
+Costs $100M. Unlocking it resets fire rate to
+1/s and changes the maximum fire rate to 20/s.
+Shotgun pellets always travel in a spread and
+never become homing rounds.
+</p>
+
+<div class="upgradeInfo">
+
+<span>Status</span>
+
+<span
+    class="value"
+    id="shotgunStatus"
+>
+LOCKED
+</span>
+
+</div>
+
+<button id="shotgunBtn"></button>
+
+<div class="upgradeInfo">
+
+<span>Spread</span>
+
+<span
+    class="value"
+    id="spreadValue"
+>
+3
+</span>
+
+</div>
+
+<button id="spreadBtn"></button>
+
+</div>
+
+<!-- =======================================================
+     2X MONEY
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+💰 2× Money
+</h2>
+
+<p class="small">
+Watch the fake placeholder advertisement to
+activate a 2× cash multiplier for 30 seconds.
+</p>
+
+<button
+    class="green"
+    id="adButton"
+>
+📺 Watch Ad — 2× Money
+</button>
+
+</div>
+
+<!-- =======================================================
+     TANK
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+🪖 Armoured Support
+</h2>
+
+<p class="small">
+Purchase a permanent Leopard 2A7-inspired
+battle tank for $90T.
+</p>
+
+<div class="upgradeInfo">
+
+<span>
+Status
+</span>
+
+<span
+    class="value"
+    id="tankStatus"
+>
+NOT OWNED
+</span>
+
+</div>
+
+<button
+    id="tankBuy"
+    class="tankButton"
+>
+🪖 Buy Tank — $90T
+</button>
+
+<p class="small">
+The tank has no player HP and cannot be destroyed.
+It automatically fires explosive shells.
+</p>
+
+</div>
+
+<!-- =======================================================
+     AUTO AIM
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+🎯 Auto Aim
+</h2>
+
+<p>
+Status:
+<span
+    class="value"
+    id="autoAimStatus"
+>
+OFF
+</span>
+</p>
+
+<p>
+Accuracy:
+<span
+    class="value"
+    id="accuracyValue"
+>
+8%
+</span>
+</p>
+
+<button id="autoAimBtn"></button>
+
+<button
+    id="accuracyBtn"
+    class="green"
+></button>
+
+<button
+    id="permanentAutoAimBtn"
+    class="purple"
+>
+🔒 Permanent Auto Aim — 20 RP
+</button>
+
+</div>
+
+<!-- =======================================================
+     ABILITIES
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+🔥 Abilities
+</h2>
+
+<p class="small">
+First ability costs $1M. Every purchase increases
+the next ability price by 10×.
+</p>
+
+<div class="abilityBox">
+
+<div class="abilityTitle">
+🏴 GET HACKED LOSER
+</div>
+
+<p class="small">
+Slows enemies by 2× for 10 seconds.
+Cooldown 40 seconds.
+</p>
+
+<div
+    class="cooldown"
+    id="hackCooldown"
+>
+Ready
+</div>
+
+<button
+    id="hackBuy"
+    class="ability"
+></button>
+
+<button
+    id="hackUse"
+    class="green"
+    disabled
+>
+ACTIVATE
+</button>
+
+</div>
+
+<div class="abilityBox">
+
+<div class="abilityTitle">
+⚡ SPEEEEEEED
+</div>
+
+<p class="small">
+Doubles fire rate for 15 seconds.
+Cooldown 60 seconds.
+</p>
+
+<div
+    class="cooldown"
+    id="speedAbilityCooldown"
+>
+Ready
+</div>
+
+<button
+    id="speedAbilityBuy"
+    class="ability"
+></button>
+
+<button
+    id="speedAbilityUse"
+    class="green"
+    disabled
+>
+ACTIVATE
+</button>
+
+</div>
+
+<div class="abilityBox">
+
+<div class="abilityTitle">
+🧊 FREEZE, HANDS UP
+</div>
+
+<p class="small">
+Freezes all enemies for 3 seconds.
+Cooldown 20 seconds.
+</p>
+
+<div
+    class="cooldown"
+    id="freezeCooldown"
+>
+Ready
+</div>
+
+<button
+    id="freezeBuy"
+    class="ability"
+></button>
+
+<button
+    id="freezeUse"
+    class="green"
+    disabled
+>
+ACTIVATE
+</button>
+
+</div>
+
+<div class="abilityBox">
+
+<div class="abilityTitle">
+🎬 ABSOLUTE CIENMA
+</div>
+
+<p class="small">
+Requires all three abilities.
+Costs $10T.
+Cooldown 2 minutes.
+</p>
+
+<div
+    class="cooldown"
+    id="cinemaCooldown"
+>
+Locked
+</div>
+
+<button
+    id="cinemaBuy"
+    class="ability"
+    disabled
+></button>
+
+<button
+    id="cinemaUse"
+    class="green"
+    disabled
+>
+🎬 ACTIVATE
+</button>
+
+</div>
+
+<div
+    id="abilityStatus"
+    class="small"
+>
+No abilities active.
+</div>
+
+</div>
+
+<!-- =======================================================
+     REBIRTH
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+♻️ Rebirth
+</h2>
+
+<p>
+Next rebirth:
+$<span
+    class="value"
+    id="rebirthCost"
+>
+1,000
+</span>
+</p>
+
+<p class="small">
+Rebirth resets normal upgrades and gives 5 RP.
+Cost ×10 every rebirth.
+</p>
+
+<button
+    class="danger"
+    id="rebirthBtn"
+>
+♻️ REBIRTH
+</button>
+
+</div>
+
+<!-- =======================================================
+     REBIRTH SHOP
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+✨ Rebirth Shop
+</h2>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>Cash Multiplier</span>
+<span
+    class="value"
+    id="cashBoostValue"
+>
++0%
+</span>
+</div>
+
+<button id="cashBoostBtn"></button>
+
+</div>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>Permanent Damage</span>
+<span
+    class="value"
+    id="permDamageValue"
+>
++0
+</span>
+</div>
+
+<button id="permDamageBtn"></button>
+
+</div>
+
+<div class="upgrade">
+
+<div class="upgradeInfo">
+<span>Permanent Fire Rate</span>
+<span
+    class="value"
+    id="permFireValue"
+>
++0%
+</span>
+</div>
+
+<button id="permFireBtn"></button>
+
+</div>
+
+</div>
+
+<!-- =======================================================
+     TREE
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+🌳 Upgrade Tree
+</h2>
+
+<div class="abilityBox">
+
+<div class="abilityTitle">
+❤️ HARDER TO KILL
+</div>
+
+<p class="small">
+Increase maximum health by +1.
+</p>
+
+<div class="upgradeInfo">
+
+<span>
+Max HP
+</span>
+
+<span
+    class="value"
+    id="healthTreeValue"
+>
+4
+</span>
+
+</div>
+
+<button
+    id="healthTreeBtn"
+    class="green"
+></button>
+
+</div>
+
+<div class="abilityBox">
+
+<div class="abilityTitle">
+👾 MORE ENEMIES
+</div>
+
+<p class="small">
+Adds 5 enemies to every wave.
+</p>
+
+<div class="upgradeInfo">
+
+<span>
+Extra Enemies
+</span>
+
+<span
+    class="value"
+    id="enemyTreeValue"
+>
++0
+</span>
+
+</div>
+
+<button
+    id="enemyTreeBtn"
+    class="green"
+></button>
+
+</div>
+
+</div>
+
+<!-- =======================================================
+     ADMIN
+======================================================= -->
+
+<div class="panel">
+
+<h2>
+🛠️ Admin Panel
+</h2>
+
+<input
+    id="adminCode"
+    type="password"
+    placeholder="Admin code"
+>
+
+<button
+    id="adminLoginBtn"
+    class="admin"
+>
+🔐 Login
+</button>
+
+<div
+    id="adminControls"
+    style="display:none"
+>
+
+<input
+    id="adminMoney"
+    type="number"
+    placeholder="Money amount"
+>
+
+<button
+    id="addMoneyBtn"
+    class="green"
+>
+💰 Add Money
+</button>
+
+<input
+    id="adminMultiplier"
+    type="number"
+    step=".1"
+    placeholder="Cash multiplier"
+>
+
+<button
+    id="setMultiplierBtn"
+    class="purple"
+>
+📈 Set Cash Multiplier
+</button>
+
+<button
+    id="maxMoneyBtn"
+    class="danger"
+>
+💰 +$1B
+</button>
+
+<button
+    id="adminRPBtn"
+    class="admin"
+>
+✨ +10,000 RP
+</button>
+
+<button
+    id="adminWaveBtn"
+    class="admin"
+>
+🌊 +10 Waves
+</button>
+
+<button
+    id="adminAccuracyBtn"
+    class="admin"
+>
+🎯 Max Auto Aim
+</button>
+
+</div>
+</div>
+
+<div class="panel">
+
+<button
+    class="purple"
+    onclick="saveGame()"
+>
+💾 Save
+</button>
+
+<button onclick="resetGame()">
+🗑️ Reset Save
+</button>
+
+</div>
+
+<div class="panel small">
+
+<b>
+Controls
+</b>
+
+<br><br>
+
+WASD / Arrow Keys — Move
+
+<br><br>
+
+Mouse — Aim
+
+<br><br>
+
+Shooting is automatic.
+
+</div>
+
+</div>
+</div>
+
+<script>
+
+/* =========================================================
+   V7 GAME ENGINE
+========================================================= */
+
+const SAVE_KEY="idleShooterV7";
+
+const MAX_FIRE_RATE=50;
+const SHOTGUN_FIRE_CAP=20;
+const MAX_BULLET_SPEED=500;
+
+const BOSS_START_HP=1000;
+
+/*
+   No artificial maximum active-bullet count.
+*/
+const MAX_PELLETS=50;
+
+let game={
+
+    cash:0,
+    rebirths:0,
+    rp:0,
+    wave:1,
+
+    hp:4,
+    maxHP:4,
+
+    damage:1,
+    fireRate:1,
+    bulletSize:10,
+    bulletSpeed:500,
+
+    cashBoost:0,
+    permDamage:0,
+    permFire:0,
+
+    autoAim:false,
+    permanentAutoAim:false,
+
+    autoAimCost:1000,
+    autoAimAccuracy:.08,
+    autoAimAccuracyLevel:0,
+
+    adminMultiplier:1,
+
+    abilityHack:false,
+    abilitySpeed:false,
+    abilityFreeze:false,
+    abilityCinema:false,
+    abilityPriceMultiplier:1,
+
+    shooters:1,
+    shooterCost:2e12,
+
+    baseHealthUpgrade:0,
+    enemyCountUpgrade:0,
+
+    healthTreeCost:100000,
+    enemyTreeCost:100000,
+
+    shotgun:false,
+    shotgunSpread:3,
+    shotgunSpreadLevel:0,
+
+    bossesDefeated:0,
+
+    tank:false,
+
+    doubleMoney:false
+
+};
+
+let playerX=0;
+let playerY=0;
+
+let mouseX=0;
+let mouseY=0;
+
+let mouseInside=false;
+
+let enemies=[];
+let bullets=[];
+let tankShells=[];
+let explosions=[];
+
+let enemiesKilled=0;
+let enemySpawnTimer=0;
+
+let running=false;
+
+let lastTime=performance.now();
+let lastShot=0;
+
+let tankLastShot=0;
+let enemyLastShots=new Map();
+
+let hackActive=false;
+let hackEnd=0;
+let hackCooldownEnd=0;
+
+let speedAbilityActive=false;
+let speedAbilityEnd=0;
+let speedAbilityCooldownEnd=0;
+
+let freezeActive=false;
+let freezeEnd=0;
+let freezeCooldownEnd=0;
+
+let cinemaCooldownEnd=0;
+
+let doubleMoneyEnd=0;
+
+let messageTimer=0;
+
+let adminUnlocked=false;
+
+const arena=
+    document.getElementById("arena");
+
+const canvas=
+    document.getElementById("canvas");
+
+const ctx=
+    canvas.getContext("2d");
+
+const keys={};
+
+/* =========================================================
+   CANVAS
+========================================================= */
+
+function resizeCanvas(){
+
+    canvas.width=arena.clientWidth;
+    canvas.height=arena.clientHeight;
+
+    playerX=Math.min(
+        playerX,
+        canvas.width-40
+    );
+
+    playerY=Math.min(
+        playerY,
+        canvas.height-40
+    );
+}
+
+window.addEventListener(
+    "resize",
+    resizeCanvas
+);
+
+/* =========================================================
+   INPUT
+========================================================= */
+
+document.addEventListener(
+    "keydown",
+    e=>{
+        keys[e.key.toLowerCase()]=true;
+    }
+);
+
+document.addEventListener(
+    "keyup",
+    e=>{
+        keys[e.key.toLowerCase()]=false;
+    }
+);
+
+arena.addEventListener(
+    "mousemove",
+    e=>{
+
+        const r=
+            arena.getBoundingClientRect();
+
+        mouseX=e.clientX-r.left;
+        mouseY=e.clientY-r.top;
+
+        mouseInside=true;
+    }
+);
+
+arena.addEventListener(
+    "mouseleave",
+    ()=>{
+        mouseInside=false;
+    }
+);
+
+/* =========================================================
+   FORMATTING
+========================================================= */
+
+function fmt(n){
+
+    if(!Number.isFinite(n))
+        return "∞";
+
+    if(n>=1e15)
+        return (n/1e15).toFixed(2)+"Q";
+
+    if(n>=1e12)
+        return (n/1e12).toFixed(2)+"T";
+
+    if(n>=1e9)
+        return (n/1e9).toFixed(2)+"B";
+
+    if(n>=1e6)
+        return (n/1e6).toFixed(2)+"M";
+
+    if(n>=1e3)
+        return (n/1e3).toFixed(2)+"K";
+
+    return Math.floor(n).toLocaleString();
+}
+
+function cost(base,level){
+    return Math.floor(
+        base*Math.pow(1.5,level)
+    );
+}
+
+function rebirthCost(){
+    return 1000*Math.pow(
+        10,
+        game.rebirths
+    );
+}
+
+function abilityCost(){
+    return 1000000*
+        game.abilityPriceMultiplier;
+}
+
+function accuracyCost(){
+
+    return Math.floor(
+        250*
+        Math.pow(
+            1.7,
+            game.autoAimAccuracyLevel
+        )
+    );
+}
+
+function maxHealth(){
+    return 4+
+        game.baseHealthUpgrade;
+}
+
+function multiplier(){
+
+    let m=
+        game.adminMultiplier*
+        (
+            1+
+            game.rebirths*.5+
+            game.cashBoost*.25
+        );
+
+    if(game.doubleMoney)
+        m*=2;
+
+    return m;
+}
+
+function damage(){
+
+    return game.damage+
+        game.permDamage*2;
+}
+
+function fireRate(){
+
+    let rate=
+        game.fireRate*
+        (1+game.permFire*.1);
+
+    if(speedAbilityActive)
+        rate*=2;
+
+    const cap=
+        game.shotgun
+            ? SHOTGUN_FIRE_CAP
+            : MAX_FIRE_RATE;
+
+    return Math.min(
+        cap,
+        rate
+    );
+}
+
+function enemyHP(){
+
+    return Math.max(
+        1,
+        Math.floor(
+            game.wave*
+            Math.pow(
+                2,
+                Math.floor(
+                    (game.wave-1)/10
+                )
+            )
+        )
+    );
+}
+
+function enemiesPerWave(){
+
+    return 10+
+        Math.floor(game.wave/2)+
+        game.enemyCountUpgrade;
+}
+
+function isBossWave(){
+    return game.wave%10===0;
+}
+
+function bossHP(){
+
+    return BOSS_START_HP*
+        Math.pow(
+            2,
+            game.bossesDefeated
+        );
+}
+
+function timeLeft(t){
+
+    return Math.max(
+        0,
+        Math.ceil(
+            (t-performance.now())/
+            1000
+        )
+    );
+}
+
+function hasAutoAim(){
+
+    return game.autoAim||
+        game.permanentAutoAim;
+}
+
+/* =========================================================
+   START
+========================================================= */
+
+startButton.onclick=()=>{
+
+    startScreen.style.display="none";
+
+    running=true;
+
+    resizeCanvas();
+
+    positionPlayer();
+
+    updateUI();
+
+    lastTime=performance.now();
+
+    requestAnimationFrame(gameLoop);
+};
+
+/* =========================================================
+   PLAYER
+========================================================= */
+
+function positionPlayer(){
+
+    playerX=
+        canvas.width/2;
+
+    playerY=
+        canvas.height-110;
+}
+
+function updatePlayer(dt){
+
+    if(!running)return;
+
+    const speed=330;
+
+    if(keys.w||keys.arrowup)
+        playerY-=speed*dt;
+
+    if(keys.s||keys.arrowdown)
+        playerY+=speed*dt;
+
+    if(keys.a||keys.arrowleft)
+        playerX-=speed*dt;
+
+    if(keys.d||keys.arrowright)
+        playerX+=speed*dt;
+
+    playerX=Math.max(
+        25,
+        Math.min(
+            canvas.width-25,
+            playerX
+        )
+    );
+
+    playerY=Math.max(
+        70,
+        Math.min(
+            canvas.height-35,
+            playerY
+        )
+    );
+}
+
+/* =========================================================
+   PLAYER WEAPON
+========================================================= */
+
+function currentGunAngle(){
+
+    let tx=mouseX;
+    let ty=mouseY;
+
+    /*
+       Auto aim makes the actual gun rotate
+       toward the enemy it is firing at.
+    */
+    if(hasAutoAim()){
+
+        const target=
+            getTarget();
+
+        if(target){
+
+            const size=
+                target.boss
+                    ? 95
+                    : 20;
+
+            tx=target.x+size;
+            ty=target.y+size;
+        }
+    }
+
+    if(
+        !mouseInside&&
+        !hasAutoAim()
+    )
+        return -Math.PI/2;
+
+    return Math.atan2(
+        ty-playerY,
+        tx-playerX
+    );
+}
+
+function barrelPosition(){
+
+    const angle=
+        currentGunAngle();
+
+    /*
+       Barrel muzzle is deliberately
+       positioned only a short distance
+       ahead of the weapon body.
+    */
+    const muzzleDistance=
+        game.shotgun
+            ? 62
+            : 68;
+
+    return {
+        x:
+            playerX+
+            Math.cos(angle)*
+            muzzleDistance,
+
+        y:
+            playerY+
+            Math.sin(angle)*
+            muzzleDistance,
+
+        angle
+    };
+}
+
+function drawPlayer(){
+
+    const angle=
+        currentGunAngle();
+
+    ctx.save();
+
+    ctx.translate(
+        playerX,
+        playerY
+    );
+
+    ctx.rotate(angle);
+
+    /*
+       Hands/body.
+    */
+
+    ctx.fillStyle="#26302a";
+
+    ctx.beginPath();
+    ctx.arc(
+        0,
+        0,
+        20,
+        0,
+        Math.PI*2
+    );
+    ctx.fill();
+
+    /*
+       Head/helmet.
+    */
+
+    ctx.fillStyle="#d1a27b";
+
+    ctx.beginPath();
+    ctx.arc(
+        -2,
+        -3,
+        8,
+        0,
+        Math.PI*2
+    );
+    ctx.fill();
+
+    ctx.fillStyle="#394d36";
+
+    ctx.beginPath();
+    ctx.arc(
+        -2,
+        -6,
+        9,
+        Math.PI,
+        Math.PI*2
+    );
+    ctx.fill();
+
+    /*
+       Arms.
+    */
+
+    ctx.strokeStyle="#d1a27b";
+    ctx.lineWidth=7;
+    ctx.lineCap="round";
+
+    ctx.beginPath();
+    ctx.moveTo(0,-3);
+    ctx.lineTo(23,-11);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0,4);
+    ctx.lineTo(22,10);
+    ctx.stroke();
+
+    /*
+       Weapon.
+
+       M4-style top-down model.
+    */
+
+    if(game.shotgun)
+        drawShotgun();
+    else
+        drawM4();
+
+    ctx.restore();
+}
+
+function drawM4(){
+
+    /*
+       Stock.
+    */
+
+    ctx.fillStyle="#222820";
+
+    ctx.fillRect(
+        -55,
+        -7,
+        24,
+        14
+    );
+
+    /*
+       Receiver.
+    */
+
+    const gradient=
+        ctx.createLinearGradient(
+            -30,
+            -10,
+            30,
+            10
+        );
+
+    gradient.addColorStop(
+        0,
+        "#4a5149"
+    );
+
+    gradient.addColorStop(
+        .5,
+        "#1d221e"
+    );
+
+    gradient.addColorStop(
+        1,
+        "#555b53"
+    );
+
+    ctx.fillStyle=gradient;
+
+    ctx.fillRect(
+        -34,
+        -9,
+        50,
+        18
+    );
+
+    /*
+       Magazine.
+    */
+
+    ctx.fillStyle="#151914";
+
+    ctx.save();
+
+    ctx.translate(
+        -2,
+        9
+    );
+
+    ctx.rotate(.25);
+
+    ctx.fillRect(
+        -5,
+        0,
+        10,
+        25
+    );
+
+    ctx.restore();
+
+    /*
+       Handguard.
+    */
+
+    ctx.fillStyle="#30372f";
+
+    ctx.fillRect(
+        15,
+        -7,
+        38,
+        14
+    );
+
+    /*
+       Barrel.
+    */
+
+    ctx.fillStyle="#151815";
+
+    ctx.fillRect(
+        48,
+        -3,
+        26,
+        6
+    );
+
+    /*
+       Front sight.
+    */
+
+    ctx.fillStyle="#080b08";
+
+    ctx.fillRect(
+        66,
+        -6,
+        4,
+        12
+    );
+
+    /*
+       Rail.
+    */
+
+    ctx.fillStyle="#687066";
+
+    ctx.fillRect(
+        -20,
+        -12,
+        45,
+        3
+    );
+}
+
+function drawShotgun(){
+
+    /*
+       Remington 870-style pump shotgun.
+    */
+
+    ctx.fillStyle="#252a25";
+
+    /*
+       Stock.
+    */
+
+    ctx.fillRect(
+        -58,
+        -8,
+        29,
+        16
+    );
+
+    ctx.fillStyle="#4b3020";
+
+    ctx.fillRect(
+        -61,
+        -7,
+        25,
+        14
+    );
+
+    /*
+       Receiver.
+    */
+
+    ctx.fillStyle="#303630";
+
+    ctx.fillRect(
+        -34,
+        -9,
+        38,
+        18
+    );
+
+    /*
+       Pump.
+    */
+
+    ctx.fillStyle="#4d3828";
+
+    ctx.fillRect(
+        0,
+        -8,
+        36,
+        16
+    );
+
+    /*
+       Long barrel.
+    */
+
+    ctx.fillStyle="#151815";
+
+    ctx.fillRect(
+        30,
+        -3,
+        46,
+        6
+    );
+
+    /*
+       Muzzle.
+    */
+
+    ctx.fillStyle="#080a08";
+
+    ctx.fillRect(
+        72,
+        -4,
+        7,
+        8
+    );
+
+    /*
+       Trigger.
+    */
+
+    ctx.strokeStyle="#080a08";
+    ctx.lineWidth=3;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        -4,
+        9,
+        7,
+        0,
+        Math.PI
+    );
+
+    ctx.stroke();
+}
+
+/* =========================================================
+   ENEMIES
+========================================================= */
+
+function spawnNormalEnemy(){
+
+    if(
+        enemiesKilled+
+        enemies.length>=
+        enemiesPerWave()
+    )
+        return;
+
+    const size=40;
+
+    enemies.push({
+
+        x:
+            Math.random()*
+            Math.max(
+                1,
+                canvas.width-size
+            ),
+
+        y:65,
+
+        hp:enemyHP(),
+
+        maxHP:enemyHP(),
+
+        boss:false,
+
+        lastShot:0
+    });
+}
+
+function spawnBoss(){
+
+    if(
+        !isBossWave()||
+        enemies.some(
+            e=>e.boss
+        )
+    )
+        return;
+
+    const hp=bossHP();
+
+    enemies.push({
+
+        x:
+            canvas.width/2-95,
+
+        y:65,
+
+        hp,
+
+        maxHP:hp,
+
+        boss:true,
+
+        lastShot:0
+    });
+}
+
+function removeEnemy(i){
+
+    if(
+        i<0||
+        i>=enemies.length
+    )
+        return;
+
+    enemies.splice(
+        i,
+        1
+    );
+}
+
+/* =========================================================
+   SOLDIER DRAWING
+========================================================= */
+
+function drawSoldier(e){
+
+    ctx.save();
+
+    ctx.translate(
+        e.x+20,
+        e.y+20
+    );
+
+    /*
+       Body.
+    */
+
+    ctx.fillStyle="#384b35";
+
+    ctx.fillRect(
+        -11,
+        -3,
+        22,
+        24
+    );
+
+    /*
+       Helmet.
+    */
+
+    ctx.fillStyle="#526849";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        -10,
+        10,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+    /*
+       Face.
+    */
+
+    ctx.fillStyle="#c58f6a";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        -8,
+        6,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+    /*
+       Rifle.
+    */
+
+    ctx.strokeStyle="#171b17";
+    ctx.lineWidth=4;
+
+    ctx.beginPath();
+
+    ctx.moveTo(
+        4,
+        3
+    );
+
+    ctx.lineTo(
+        23,
+        9
+    );
+
+    ctx.stroke();
+
+    /*
+       HP indicator.
+    */
+
+    ctx.fillStyle="#250b0b";
+
+    ctx.fillRect(
+        -20,
+        -27,
+        40,
+        4
+    );
+
+    ctx.fillStyle="#54e35c";
+
+    ctx.fillRect(
+        -20,
+        -27,
+        40*
+        Math.max(
+            0,
+            e.hp/e.maxHP
+        ),
+        4
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   BOSS DRAWING
+========================================================= */
+
+function drawBoss(e){
+
+    const cx=e.x+95;
+    const cy=e.y+95;
+
+    ctx.save();
+
+    ctx.translate(
+        cx,
+        cy
+    );
+
+    /*
+       Large armoured body.
+    */
+
+    ctx.fillStyle="#463a52";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        0,
+        72,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+    ctx.strokeStyle="#d5a6e8";
+    ctx.lineWidth=6;
+
+    ctx.stroke();
+
+    /*
+       Helmet.
+    */
+
+    ctx.fillStyle="#62546e";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        -20,
+        34,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+    /*
+       Face.
+    */
+
+    ctx.fillStyle="#b37b62";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        -18,
+        18,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+    /*
+       Minigun barrels.
+    */
+
+    ctx.strokeStyle="#111";
+    ctx.lineWidth=7;
+
+    for(
+        let i=0;
+        i<6;
+        i++
+    ){
+
+        const a=
+            i/6*Math.PI*2;
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            Math.cos(a)*18,
+            Math.sin(a)*18
+        );
+
+        ctx.lineTo(
+            Math.cos(a)*48,
+            Math.sin(a)*48
+        );
+
+        ctx.stroke();
+    }
+
+    /*
+       Boss health.
+    */
+
+    ctx.fillStyle="#240000";
+
+    ctx.fillRect(
+        -75,
+        -100,
+        150,
+        9
+    );
+
+    ctx.fillStyle="#ff4040";
+
+    ctx.fillRect(
+        -75,
+        -100,
+        150*
+        Math.max(
+            0,
+            e.hp/e.maxHP
+        ),
+        9
+    );
+
+    ctx.fillStyle="#ffe66d";
+
+    ctx.font="bold 18px Arial";
+    ctx.textAlign="center";
+
+    ctx.fillText(
+        "👑 BOSS",
+        0,
+        -112
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   TARGETING
+========================================================= */
+
+function getTarget(){
+
+    let best=null;
+    let bestDistance=Infinity;
+
+    for(
+        const e of enemies
+    ){
+
+        const size=
+            e.boss
+                ? 190
+                : 40;
+
+        const d=
+            Math.hypot(
+                e.x+size/2-playerX,
+                e.y+size/2-playerY
+            );
+
+        if(d<bestDistance){
+
+            bestDistance=d;
+            best=e;
+        }
+    }
+
+    return best;
+}
+
+/* =========================================================
+   BULLETS
+========================================================= */
+
+function createBullet(
+    x,
+    y,
+    vx,
+    vy,
+    target=null,
+    shotgun=false
+){
+
+    bullets.push({
+
+        x,
+        y,
+
+        vx,
+        vy,
+
+        target,
+
+        shotgun,
+
+        damage:damage()
+    });
+}
+
+/* =========================================================
+   SHOOTING
+========================================================= */
+
+function shoot(){
+
+    if(!running)
+        return;
+
+    const muzzle=
+        barrelPosition();
+
+    let target=
+        hasAutoAim()
+            ? getTarget()
+            : null;
+
+    let tx;
+    let ty;
+
+    if(target){
+
+        const size=
+            target.boss
+                ? 190
+                : 40;
+
+        tx=
+            target.x+
+            size/2;
+
+        ty=
+            target.y+
+            size/2;
+
+    }else{
+
+        tx=
+            mouseInside
+                ? mouseX
+                : playerX;
+
+        ty=
+            mouseInside
+                ? mouseY
+                : 0;
+    }
+
+    const baseAngle=
+        Math.atan2(
+            ty-muzzle.y,
+            tx-muzzle.x
+        );
+
+    /*
+       NORMAL M4
+    */
+
+    if(!game.shotgun){
+
+        for(
+            let s=0;
+            s<game.shooters;
+            s++
+        ){
+
+            createBullet(
+                muzzle.x,
+                muzzle.y,
+                Math.cos(baseAngle),
+                Math.sin(baseAngle),
+                target,
+                false
+            );
+        }
+
+        return;
+    }
+
+    /*
+       SHOTGUN
+
+       Spread is calculated independently of
+       fire rate.
+
+       Crucially, shotgun bullets DO NOT
+       receive a homing target.
+    */
+
+    const pellets=
+        Math.min(
+            MAX_PELLETS,
+            game.shotgunSpread
+        );
+
+    const spreadAngle=
+        Math.min(
+            1.5,
+            .12+
+            game.shotgunSpreadLevel*.018
+        );
+
+    for(
+        let s=0;
+        s<game.shooters;
+        s++
+    ){
+
+        for(
+            let p=0;
+            p<pellets;
+            p++
+        ){
+
+            const t=
+                pellets===1
+                    ? 0
+                    :
+                    (
+                        p/
+                        (pellets-1)
+                    )*2-1;
+
+            const angle=
+                baseAngle+
+                t*spreadAngle;
+
+            createBullet(
+                muzzle.x,
+                muzzle.y,
+                Math.cos(angle),
+                Math.sin(angle),
+                null,
+                true
+            );
+        }
+    }
+}
+
+/* =========================================================
+   BULLET UPDATE
+========================================================= */
+
+function updateBullets(dt){
+
+    const speed=
+        Math.min(
+            500,
+            game.bulletSpeed
+        );
+
+    for(
+        let i=bullets.length-1;
+        i>=0;
+        i--
+    ){
+
+        const b=bullets[i];
+
+        /*
+           Only normal bullets can home.
+
+           Shotgun bullets explicitly skip this.
+        */
+
+        if(
+            !b.shotgun&&
+            hasAutoAim()&&
+            b.target&&
+            enemies.includes(
+                b.target
+            )
+        ){
+
+            const target=b.target;
+
+            const size=
+                target.boss
+                    ? 190
+                    : 40;
+
+            const dx=
+                target.x+
+                size/2-
+                b.x;
+
+            const dy=
+                target.y+
+                size/2-
+                b.y;
+
+            const d=
+                Math.hypot(
+                    dx,
+                    dy
+                )||1;
+
+            const accuracy=
+                game.autoAimAccuracy;
+
+            b.vx=
+                b.vx*(1-accuracy)+
+                dx/d*accuracy;
+
+            b.vy=
+                b.vy*(1-accuracy)+
+                dy/d*accuracy;
+
+            const len=
+                Math.hypot(
+                    b.vx,
+                    b.vy
+                )||1;
+
+            b.vx/=len;
+            b.vy/=len;
+        }
+
+        b.x+=
+            b.vx*
+            speed*
+            dt;
+
+        b.y+=
+            b.vy*
+            speed*
+            dt;
+
+        let hit=false;
+
+        for(
+            let e=enemies.length-1;
+            e>=0;
+            e--
+        ){
+
+            const enemy=
+                enemies[e];
+
+            const size=
+                enemy.boss
+                    ? 190
+                    : 40;
+
+            const d=
+                Math.hypot(
+                    b.x-
+                    (
+                        enemy.x+
+                        size/2
+                    ),
+                    b.y-
+                    (
+                        enemy.y+
+                        size/2
+                    )
+                );
+
+            if(
+                d<
+                size/2+
+                game.bulletSize/2
+            ){
+
+                enemy.hp-=
+                    b.damage;
+
+                hit=true;
+
+                if(enemy.hp<=0){
+
+                    killEnemy(
+                        e,
+                        enemy
+                    );
+                }
+
+                break;
+            }
+        }
+
+        if(
+            b.x<-100||
+            b.x>canvas.width+100||
+            b.y<-100||
+            b.y>canvas.height+100
+        )
+            hit=true;
+
+        if(hit)
+            bullets.splice(
+                i,
+                1
+            );
+    }
+}
+
+/* =========================================================
+   ENEMY DEATH
+========================================================= */
+
+function killEnemy(
+    index,
+    enemy
+){
+
+    if(enemy.boss){
+
+        const reward=
+            Math.max(
+                10000,
+                Math.floor(
+                    enemy.maxHP*
+                    5*
+                    multiplier()
+                )
+            );
+
+        game.cash+=reward;
+
+        game.bossesDefeated++;
+
+        showMessage(
+            "👑 BOSS DEFEATED!"
+        );
+
+    }else{
+
+        game.cash+=
+            Math.max(
+                1,
+                Math.floor(
+                    enemy.maxHP*
+                    2*
+                    multiplier()
+                )
+            );
+
+        enemiesKilled++;
+    }
+
+    removeEnemy(index);
+
+    updateUI();
+}
+
+/* =========================================================
+   ENEMY SHOOTING
+========================================================= */
+
+function enemyShoot(e,time){
+
+    /*
+       Boss minigun shoots much faster.
+    */
+
+    const interval=
+        e.boss
+            ? 100
+            : 850;
+
+    if(
+        time-e.lastShot<
+        interval
+    )
+        return;
+
+    e.lastShot=time;
+
+    const size=
+        e.boss
+            ? 190
+            : 40;
+
+    const sx=
+        e.x+
+        size/2;
+
+    const sy=
+        e.y+
+        size/2;
+
+    const dx=
+        playerX-sx;
+
+    const dy=
+        playerY-sy;
+
+    const d=
+        Math.hypot(
+            dx,
+            dy
+        )||1;
+
+    tankShells.push({
+
+        enemy:true,
+
+        x:sx,
+        y:sy,
+
+        vx:dx/d,
+        vy:dy/d
+    });
+}
+
+/* =========================================================
+   ENEMY UPDATE
+========================================================= */
+
+function updateEnemies(
+    dt,
+    time
+){
+
+    if(freezeActive)
+        return;
+
+    for(
+        let i=enemies.length-1;
+        i>=0;
+        i--
+    ){
+
+        const e=
+            enemies[i];
+
+        let speed=
+            85+
+            game.wave*4;
+
+        if(e.boss)
+            speed*=.5;
+
+        if(hackActive)
+            speed*=.5;
+
+        e.y+=
+            speed*
+            dt;
+
+        e.x+=
+            Math.sin(
+                e.y*.025
+            )*
+            20*
+            dt;
+
+        const size=
+            e.boss
+                ? 190
+                : 40;
+
+        e.x=Math.max(
+            0,
+            Math.min(
+                canvas.width-size,
+                e.x
+            )
+        );
+
+        enemyShoot(
+            e,
+            time
+        );
+
+        if(
+            e.y>=
+            canvas.height-size-8
+        ){
+
+            removeEnemy(i);
+
+            damagePlayer();
+
+            continue;
+        }
+
+        const d=
+            Math.hypot(
+                e.x+size/2-playerX,
+                e.y+size/2-playerY
+            );
+
+        if(
+            d<
+            (
+                e.boss
+                    ? 115
+                    : 38
+            )
+        ){
+
+            removeEnemy(i);
+
+            damagePlayer();
+        }
+    }
+}
+
+/* =========================================================
+   TANK
+========================================================= */
+
+function tankPosition(){
+
+    return {
+
+        x:
+            Math.max(
+                100,
+                Math.min(
+                    canvas.width-100,
+                    playerX-100
+                )
+            ),
+
+        y:
+            canvas.height-190
+    };
+}
+
+function tankAngle(){
+
+    const target=
+        getTarget();
+
+    if(!target)
+        return -Math.PI/2;
+
+    const size=
+        target.boss
+            ? 190
+            : 40;
+
+    return Math.atan2(
+        target.y+size/2-
+        tankPosition().y,
+
+        target.x+size/2-
+        tankPosition().x
+    );
+}
+
+function updateTank(time){
+
+    if(!game.tank)
+        return;
+
+    if(
+        time-tankLastShot<
+        1800
+    )
+        return;
+
+    const target=
+        getTarget();
+
+    if(!target)
+        return;
+
+    tankLastShot=time;
+
+    const p=
+        tankPosition();
+
+    const angle=
+        tankAngle();
+
+    tankShells.push({
+
+        x:
+            p.x+
+            Math.cos(angle)*
+            90,
+
+        y:
+            p.y+
+            Math.sin(angle)*
+            90,
+
+        vx:
+            Math.cos(angle),
+
+        vy:
+            Math.sin(angle),
+
+        tank:true,
+
+        damage:
+            damage()*30
+    });
+}
+
+function drawTank(){
+
+    if(!game.tank)
+        return;
+
+    const p=
+        tankPosition();
+
+    const angle=
+        tankAngle();
+
+    ctx.save();
+
+    ctx.translate(
+        p.x,
+        p.y
+    );
+
+    ctx.rotate(angle);
+
+    /*
+       Leopard 2A7-inspired silhouette.
+    */
+
+    ctx.fillStyle="#48543b";
+
+    ctx.fillRect(
+        -72,
+        -42,
+        144,
+        84
+    );
+
+    /*
+       Tracks.
+    */
+
+    ctx.fillStyle="#171c17";
+
+    ctx.fillRect(
+        -70,
+        -48,
+        140,
+        14
+    );
+
+    ctx.fillRect(
+        -70,
+        34,
+        140,
+        14
+    );
+
+    /*
+       Wheels.
+    */
+
+    ctx.fillStyle="#4d5547";
+
+    for(
+        let x=-52;
+        x<=52;
+        x+=26
+    ){
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            -41,
+            8,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            41,
+            8,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+    }
+
+    /*
+       Turret.
+    */
+
+    ctx.fillStyle="#566347";
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        -38,
+        -30,
+        76,
+        60,
+        8
+    );
+
+    ctx.fill();
+
+    /*
+       Main cannon.
+    */
+
+    ctx.fillStyle="#242a22";
+
+    ctx.fillRect(
+        25,
+        -7,
+        110,
+        14
+    );
+
+    /*
+       Muzzle.
+    */
+
+    ctx.fillRect(
+        128,
+        -9,
+        12,
+        18
+    );
+
+    /*
+       Commander sight.
+    */
+
+    ctx.fillStyle="#78846b";
+
+    ctx.fillRect(
+        -10,
+        -34,
+        20,
+        8
+    );
+
+    ctx.restore();
+}
+
+/* =========================================================
+   TANK SHELLS / ENEMY ROUNDS
+========================================================= */
+
+function updateShells(dt){
+
+    for(
+        let i=tankShells.length-1;
+        i>=0;
+        i--
+    ){
+
+        const s=
+            tankShells[i];
+
+        const speed=
+            s.tank
+                ? 650
+                : 260;
+
+        s.x+=
+            s.vx*
+            speed*
+            dt;
+
+        s.y+=
+            s.vy*
+            speed*
+            dt;
+
+        let remove=false;
+
+        if(s.tank){
+
+            for(
+                let e=enemies.length-1;
+                e>=0;
+                e--
+            ){
+
+                const enemy=
+                    enemies[e];
+
+                const size=
+                    enemy.boss
+                        ? 190
+                        : 40;
+
+                const d=
+                    Math.hypot(
+                        s.x-
+                        (
+                            enemy.x+
+                            size/2
+                        ),
+                        s.y-
+                        (
+                            enemy.y+
+                            size/2
+                        )
+                    );
+
+                if(d<size){
+
+                    createExplosion(
+                        s.x,
+                        s.y,
+                        65
+                    );
+
+                    /*
+                       Explosive shell damages
+                       every enemy in the blast.
+                    */
+
+                    for(
+                        let j=enemies.length-1;
+                        j>=0;
+                        j--
+                    ){
+
+                        const other=
+                            enemies[j];
+
+                        const osize=
+                            other.boss
+                                ? 190
+                                : 40;
+
+                        const blast=
+                            Math.hypot(
+                                s.x-
+                                (
+                                    other.x+
+                                    osize/2
+                                ),
+                                s.y-
+                                (
+                                    other.y+
+                                    osize/2
+                                )
+                            );
+
+                        if(blast<100){
+
+                            other.hp-=
+                                s.damage;
+
+                            if(
+                                other.hp<=0
+                            ){
+
+                                killEnemy(
+                                    j,
+                                    other
+                                );
+                            }
+                        }
+                    }
+
+                    remove=true;
+                    break;
+                }
+            }
+
+        }else{
+
+            const d=
+                Math.hypot(
+                    s.x-playerX,
+                    s.y-playerY
+                );
+
+            if(d<25){
+
+                damagePlayer();
+
+                remove=true;
+            }
+        }
+
+        if(
+            s.x<-100||
+            s.x>canvas.width+100||
+            s.y<-100||
+            s.y>canvas.height+100
+        )
+            remove=true;
+
+        if(remove)
+            tankShells.splice(
+                i,
+                1
+            );
+    }
+}
+
+function createExplosion(
+    x,
+    y,
+    radius
+){
+
+    explosions.push({
+        x,
+        y,
+        radius,
+        life:.35,
+        maxLife:.35
+    });
+}
+
+function updateExplosions(dt){
+
+    for(
+        let i=explosions.length-1;
+        i>=0;
+        i--
+    ){
+
+        explosions[i].life-=dt;
+
+        if(
+            explosions[i].life<=0
+        )
+            explosions.splice(
+                i,
+                1
+            );
+    }
+}
+
+function drawExplosions(){
+
+    for(
+        const e of explosions
+    ){
+
+        const progress=
+            1-
+            e.life/
+            e.maxLife;
+
+        ctx.save();
+
+        ctx.globalAlpha=
+            1-progress;
+
+        ctx.fillStyle="#ffb52e";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            e.x,
+            e.y,
+            e.radius*
+            (.5+progress),
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+        ctx.strokeStyle="#fff0a0";
+        ctx.lineWidth=4;
+
+        ctx.stroke();
+
+        ctx.restore();
+    }
+}
+
+/* =========================================================
+   PLAYER DAMAGE
+========================================================= */
+
+function damagePlayer(){
+
+    if(!running)
+        return;
+
+    game.hp--;
+
+    if(game.hp<=0)
+        die();
+
+    updateUI();
+}
+
+function die(){
+
+    running=false;
+
+    if(
+        !game.permanentAutoAim
+    ){
+
+        game.autoAim=false;
+
+        game.autoAimCost*=2;
+    }
+
+    gameOver.style.display=
+        "flex";
+
+    saveGame();
+
+    updateUI();
+}
+
+function restartWave(){
+
+    enemies=[];
+    bullets=[];
+    tankShells=[];
+    explosions=[];
+
+    enemiesKilled=0;
+    enemySpawnTimer=0;
+
+    game.hp=
+        maxHealth();
+
+    running=true;
+
+    gameOver.style.display=
+        "none";
+
+    positionPlayer();
+
+    updateUI();
+}
+
+/* =========================================================
+   WAVE SYSTEM
+========================================================= */
+
+function spawnEnemies(dt){
+
+    if(isBossWave()){
+
+        if(
+            enemies.length===0&&
+            enemiesKilled===0
+        )
+            spawnBoss();
+
+        return;
+    }
+
+    enemySpawnTimer+=dt;
+
+    if(
+        enemiesKilled+
+        enemies.length>=
+        enemiesPerWave()
+    )
+        return;
+
+    const delay=
+        Math.max(
+            .18,
+            .7-
+            game.wave*.002
+        );
+
+    if(
+        enemySpawnTimer>=delay
+    ){
+
+        enemySpawnTimer=0;
+
+        spawnNormalEnemy();
+    }
+}
+
+function checkWave(){
+
+    if(isBossWave()){
+
+        if(
+            enemies.length===0&&
+            enemiesKilled===0
+        ){
+
+            game.wave++;
+
+            game.cash+=
+                Math.floor(
+                    100*
+                    game.wave*
+                    multiplier()
+                );
+
+            showMessage(
+                "🌊 WAVE "+
+                game.wave
+            );
+
+            saveGame();
+            updateUI();
+        }
+
+        return;
+    }
+
+    if(
+        enemiesKilled>=
+        enemiesPerWave()&&
+        enemies.length===0
+    ){
+
+        game.wave++;
+
+        enemiesKilled=0;
+
+        game.cash+=
+            Math.floor(
+                100*
+                game.wave*
+                multiplier()
+            );
+
+        showMessage(
+            "🌊 WAVE "+
+            game.wave
+        );
+
+        saveGame();
+        updateUI();
+    }
+}
+
+/* =========================================================
+   DRAW
+========================================================= */
+
+function drawBackground(){
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    /*
+       Grass patches.
+    */
+
+    ctx.strokeStyle=
+        "rgba(170,220,120,.15)";
+
+    ctx.lineWidth=1;
+
+    for(
+        let x=0;
+        x<canvas.width;
+        x+=35
+    ){
+
+        for(
+            let y=70;
+            y<canvas.height;
+            y+=35
+        ){
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                x,
+                y+8
+            );
+
+            ctx.lineTo(
+                x+5,
+                y
+            );
+
+            ctx.stroke();
+        }
+    }
+}
+
+function drawBullets(){
+
+    ctx.fillStyle="#ffe66d";
+
+    for(
+        const b of bullets
+    ){
+
+        ctx.beginPath();
+
+        ctx.arc(
+            b.x,
+            b.y,
+            Math.max(
+                2,
+                game.bulletSize/3
+            ),
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+    }
+}
+
+function drawShells(){
+
+    for(
+        const s of tankShells
+    ){
+
+        ctx.fillStyle=
+            s.tank
+                ? "#d6c46c"
+                : "#ff5555";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            s.x,
+            s.y,
+            s.tank
+                ? 7
+                : 4,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+    }
+}
+
+function drawEnemies(){
+
+    for(
+        const e of enemies
+    ){
+
+        if(e.boss)
+            drawBoss(e);
+        else
+            drawSoldier(e);
+    }
+}
+
+/* =========================================================
+   AD
+========================================================= */
+
+adButton.onclick=()=>{
+
+    adScreen.style.display=
+        "flex";
+};
+
+closeAd.onclick=()=>{
+
+    adScreen.style.display=
+        "none";
+
+    game.doubleMoney=true;
+
+    doubleMoneyEnd=
+        performance.now()+
+        30000;
+
+    showMessage(
+        "💰 2× MONEY ACTIVE!"
+    );
+
+    updateUI();
+};
+
+function updateDoubleMoney(time){
+
+    if(
+        game.doubleMoney&&
+        time>=doubleMoneyEnd
+    ){
+
+        game.doubleMoney=false;
+
+        showMessage(
+            "2× MONEY EXPIRED"
+        );
+    }
+
+    if(game.doubleMoney){
+
+        boostTimer.textContent=
+            timeLeft(
+                doubleMoneyEnd
+            )+
+            "s";
+
+    }else{
+
+        boostTimer.textContent=
+            "READY";
+    }
+}
+
+/* =========================================================
+   AUTO AIM TOGGLE
+========================================================= */
+
+autoToggle.onclick=()=>{
+
+    if(
+        !game.permanentAutoAim
+    ){
+
+        game.autoAim=
+            !game.autoAim;
+
+        updateUI();
+    }
+};
+
+/* =========================================================
+   BUTTON HELPER
+========================================================= */
+
+function setButton(
+    id,
+    text,
+    enabled
+){
+
+    const b=
+        document.getElementById(id);
+
+    b.textContent=text;
+
+    b.disabled=!enabled;
+}
+
+/* =========================================================
+   UI
+========================================================= */
+
+function updateUI(){
+
+    game.maxHP=
+        maxHealth();
+
+    cash.textContent=
+        fmt(game.cash);
+
+    hp.textContent=
+        game.hp;
+
+    maxHp.textContent=
+        game.maxHP;
+
+    wave.textContent=
+        game.wave;
+
+    rebirths.textContent=
+        game.rebirths;
+
+    rp.textContent=
+        fmt(game.rp);
+
+    multiplier.textContent=
+        multiplier().toFixed(2);
+
+    hpFill.style.width=
+        (
+            game.hp/
+            game.maxHP*
+            100
+        )+"%";
+
+    waveText.textContent=
+        isBossWave()
+            ?
+            `👑 BOSS WAVE ${game.wave}`
+            :
+            `Wave ${game.wave} — ${
+                enemiesKilled
+            }/${
+                enemiesPerWave()
+            }`;
+
+    damageValue.textContent=
+        fmt(damage());
+
+    fireValue.textContent=
+        fireRate().toFixed(2)+
+        "/s";
+
+    sizeValue.textContent=
+        game.bulletSize;
+
+    speedValue.textContent=
+        Math.min(
+            500,
+            game.bulletSpeed
+        );
+
+    shootersValue.textContent=
+        game.shooters;
+
+    /*
+       Damage
+    */
+
+    const damageCost=
+        cost(
+            10,
+            game.damage-1
+        );
+
+    setButton(
+        "damageBtn",
+        "$"+fmt(damageCost),
+        game.cash>=damageCost
+    );
+
+    /*
+       Fire rate
+    */
+
+    const cap=
+        game.shotgun
+            ? SHOTGUN_FIRE_CAP
+            : MAX_FIRE_RATE;
+
+    if(
+        game.fireRate>=cap
+    ){
+
+        setButton(
+            "fireBtn",
+            "🔒 MAX — "+
+            cap+
+            "/s",
+            false
+        );
+
+    }else{
+
+        const fireLevel=
+            Math.round(
+                (
+                    game.fireRate-1
+                )*10
+            );
+
+        const c=
+            cost(
+                20,
+                fireLevel
+            );
+
+        setButton(
+            "fireBtn",
+            "$"+fmt(c),
+            game.cash>=c
+        );
+    }
+
+    /*
+       Size
+    */
+
+    const sizeCost=
+        cost(
+            25,
+            Math.max(
+                0,
+                Math.round(
+                    (
+                        game.bulletSize-10
+                    )/2
+                )
+            )
+        );
+
+    setButton(
+        "sizeBtn",
+        "$"+fmt(sizeCost),
+        game.cash>=sizeCost&&
+        game.bulletSize<20
+    );
+
+    /*
+       Speed
+    */
+
+    const speedLevel=
+        Math.round(
+            (
+                game.bulletSpeed-100
+            )/50
+        );
+
+    const speedCost=
+        cost(
+            30,
+            Math.max(
+                0,
+                speedLevel
+            )
+        );
+
+    setButton(
+        "speedBtn",
+        game.bulletSpeed>=500
+            ? "🔒 MAX — 500"
+            : "$"+fmt(speedCost),
+        game.cash>=speedCost&&
+        game.bulletSpeed<500
+    );
+
+    /*
+       Shooters
+    */
+
+    setButton(
+        "shooterBtn",
+        "$"+fmt(game.shooterCost),
+        game.cash>=game.shooterCost
+    );
+
+    /*
+       Shotgun
+    */
+
+    shotgunStatus.textContent=
+        game.shotgun
+            ? "UNLOCKED"
+            : "LOCKED";
+
+    if(game.shotgun){
+
+        shotgunBtn.textContent=
+            "✓ SHOTGUN EQUIPPED";
+
+        shotgunBtn.disabled=true;
+
+        spreadValue.textContent=
+            game.shotgunSpread;
+
+        const spreadCost=
+            cost(
+                100,
+                game.shotgunSpreadLevel
+            );
+
+        setButton(
+            "spreadBtn",
+            "Upgrade Spread — $"+
+            fmt(spreadCost),
+            game.cash>=spreadCost
+        );
+
+    }else{
+
+        shotgunBtn.textContent=
+            "💥 Buy Shotgun — $100M";
+
+        shotgunBtn.disabled=
+            game.cash<1e8;
+
+        spreadValue.textContent=
+            "3";
+
+        spreadBtn.textContent=
+            "🔒 Unlock Shotgun First";
+
+        spreadBtn.disabled=true;
+    }
+
+    /*
+       Tank
+    */
+
+    tankStatus.textContent=
+        game.tank
+            ? "OWNED"
+            : "NOT OWNED";
+
+    if(game.tank){
+
+        tankBuy.textContent=
+            "✓ TANK OWNED";
+
+        tankBuy.disabled=true;
+
+    }else{
+
+        tankBuy.textContent=
+            "🪖 Buy Tank — $90T";
+
+        tankBuy.disabled=
+            game.cash<9e13;
+    }
+
+    /*
+       Auto aim
+    */
+
+    autoAimStatus.textContent=
+        game.permanentAutoAim
+            ? "PERMANENT"
+            :
+            game.autoAim
+                ? "ON"
+                : "OFF";
+
+    autoToggle.textContent=
+        game.autoAim||
+        game.permanentAutoAim
+            ? "🎯 AUTO AIM: ON"
+            : "🎯 AUTO AIM: OFF";
+
+    accuracyValue.textContent=
+        Math.round(
+            game.autoAimAccuracy*
+            100
+        )+"%";
+
+    autoAimBtn.textContent=
+        hasAutoAim()
+            ?
+            "✓ Auto Aim Active"
+            :
+            "🎯 Buy Auto Aim — $"+
+            fmt(game.autoAimCost);
+
+    autoAimBtn.disabled=
+        hasAutoAim()||
+        game.cash<game.autoAimCost;
+
+    accuracyBtn.textContent=
+        !hasAutoAim()
+            ?
+            "🔒 Unlock Auto Aim First"
+            :
+            game.autoAimAccuracy>=1
+                ?
+                "🎯 Accuracy MAX"
+                :
+                "🎯 Accuracy Upgrade — $"+
+                fmt(accuracyCost());
+
+    accuracyBtn.disabled=
+        !hasAutoAim()||
+        game.autoAimAccuracy>=1||
+        game.cash<accuracyCost();
+
+    permanentAutoAimBtn.disabled=
+        game.permanentAutoAim||
+        game.rp<20;
+
+    /*
+       Rebirth
+    */
+
+    const rCost=
+        rebirthCost();
+
+    rebirthCost.textContent=
+        fmt(rCost);
+
+    setButton(
+        "rebirthBtn",
+        "♻️ REBIRTH",
+        game.cash>=rCost
+    );
+
+    /*
+       Rebirth shop
+    */
+
+    cashBoostValue.textContent=
+        "+"+
+        game.cashBoost*25+
+        "%";
+
+    permDamageValue.textContent=
+        "+"+
+        game.permDamage*2;
+
+    permFireValue.textContent=
+        "+"+
+        game.permFire*10+
+        "%";
+
+    const cashBoostCost=
+        10+
+        game.cashBoost*10;
+
+    const permDamageCost=
+        5+
+        game.permDamage*5;
+
+    const permFireCost=
+        8+
+        game.permFire*7;
+
+    setButton(
+        "cashBoostBtn",
+        cashBoostCost+" RP",
+        game.rp>=cashBoostCost
+    );
+
+    setButton(
+        "permDamageBtn",
+        permDamageCost+" RP",
+        game.rp>=permDamageCost
+    );
+
+    setButton(
+        "permFireBtn",
+        permFireCost+" RP",
+        game.rp>=permFireCost
+    );
+
+    /*
+       Tree
+    */
+
+    healthTreeValue.textContent=
+        game.maxHP;
+
+    enemyTreeValue.textContent=
+        "+"+
+        game.enemyCountUpgrade;
+
+    setButton(
+        "healthTreeBtn",
+        "Buy — $"+
+        fmt(game.healthTreeCost),
+        game.cash>=game.healthTreeCost
+    );
+
+    setButton(
+        "enemyTreeBtn",
+        "Buy — $"+
+        fmt(game.enemyTreeCost),
+        game.cash>=game.enemyTreeCost
+    );
+
+    updateAbilities(
+        performance.now()
+    );
+}
+
+/* =========================================================
+   WEAPON BUTTONS
+========================================================= */
+
+damageBtn.onclick=()=>{
+
+    const c=
+        cost(
+            10,
+            game.damage-1
+        );
+
+    if(game.cash>=c){
+
+        game.cash-=c;
+        game.damage++;
+
+        updateUI();
+    }
+};
+
+fireBtn.onclick=()=>{
+
+    const cap=
+        game.shotgun
+            ? SHOTGUN_FIRE_CAP
+            : MAX_FIRE_RATE;
+
+    if(
+        game.fireRate>=cap
+    )
+        return;
+
+    const level=
+        Math.round(
+            (
+                game.fireRate-1
+            )*10
+        );
+
+    const c=
+        cost(
+            20,
+            level
+        );
+
+    if(game.cash>=c){
+
+        game.cash-=c;
+
+        game.fireRate=
+            Math.min(
+                cap,
+                Math.round(
+                    (
+                        game.fireRate+
+                        .1
+                    )*10
+                )/10
+            );
+
+        updateUI();
+    }
+};
+
+sizeBtn.onclick=()=>{
+
+    if(game.bulletSize>=20)
+        return;
+
+    const c=
+        cost(
+            25,
+            Math.round(
+                (
+                    game.bulletSize-10
+                )/2
+            )
+        );
+
+    if(game.cash>=c){
+
+        game.cash-=c;
+
+        game.bulletSize=
+            Math.min(
+                20,
+                game.bulletSize+2
+            );
+
+        updateUI();
+    }
+};
+
+speedBtn.onclick=()=>{
+
+    if(game.bulletSpeed>=500)
+        return;
+
+    const level=
+        Math.round(
+            (
+                game.bulletSpeed-100
+            )/50
+        );
+
+    const c=
+        cost(
+            30,
+            Math.max(
+                0,
+                level
+            )
+        );
+
+    if(game.cash>=c){
+
+        game.cash-=c;
+
+        game.bulletSpeed=
+            Math.min(
+                500,
+                game.bulletSpeed+50
+            );
+
+        updateUI();
+    }
+};
+
+/* =========================================================
+   SHOOTERS
+========================================================= */
+
+shooterBtn.onclick=()=>{
+
+    if(
+        game.cash>=
+        game.shooterCost
+    ){
+
+        game.cash-=
+            game.shooterCost;
+
+        game.shooters++;
+
+        game.shooterCost*=10;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+/* =========================================================
+   SHOTGUN
+========================================================= */
+
+shotgunBtn.onclick=()=>{
+
+    if(
+        !game.shotgun&&
+        game.cash>=1e8
+    ){
+
+        game.cash-=1e8;
+
+        game.shotgun=true;
+
+        game.fireRate=1;
+
+        game.shotgunSpread=3;
+
+        game.shotgunSpreadLevel=0;
+
+        showMessage(
+            "💥 SHOTGUN EQUIPPED!"
+        );
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+spreadBtn.onclick=()=>{
+
+    if(!game.shotgun)
+        return;
+
+    const c=
+        cost(
+            100,
+            game.shotgunSpreadLevel
+        );
+
+    if(game.cash>=c){
+
+        game.cash-=c;
+
+        game.shotgunSpreadLevel++;
+
+        game.shotgunSpread=
+            Math.min(
+                MAX_PELLETS,
+                game.shotgunSpread+2
+            );
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+/* =========================================================
+   TANK PURCHASE
+========================================================= */
+
+tankBuy.onclick=()=>{
+
+    const costTank=9e13;
+
+    if(
+        !game.tank&&
+        game.cash>=costTank
+    ){
+
+        game.cash-=costTank;
+
+        game.tank=true;
+
+        showMessage(
+            "🪖 TANK SUPPORT ARRIVED!"
+        );
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+/* =========================================================
+   AUTO AIM
+========================================================= */
+
+autoAimBtn.onclick=()=>{
+
+    if(
+        !hasAutoAim()&&
+        game.cash>=game.autoAimCost
+    ){
+
+        game.cash-=
+            game.autoAimCost;
+
+        game.autoAim=true;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+accuracyBtn.onclick=()=>{
+
+    const c=
+        accuracyCost();
+
+    if(
+        hasAutoAim()&&
+        game.cash>=c&&
+        game.autoAimAccuracy<1
+    ){
+
+        game.cash-=c;
+
+        game.autoAimAccuracyLevel++;
+
+        game.autoAimAccuracy=
+            Math.min(
+                1,
+                .08+
+                game.autoAimAccuracyLevel*
+                .04
+            );
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+permanentAutoAimBtn.onclick=()=>{
+
+    if(
+        !game.permanentAutoAim&&
+        game.rp>=20
+    ){
+
+        game.rp-=20;
+
+        game.permanentAutoAim=true;
+
+        game.autoAim=true;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+/* =========================================================
+   REBIRTH SHOP
+========================================================= */
+
+cashBoostBtn.onclick=()=>{
+
+    const c=
+        10+
+        game.cashBoost*10;
+
+    if(game.rp>=c){
+
+        game.rp-=c;
+
+        game.cashBoost++;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+permDamageBtn.onclick=()=>{
+
+    const c=
+        5+
+        game.permDamage*5;
+
+    if(game.rp>=c){
+
+        game.rp-=c;
+
+        game.permDamage++;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+permFireBtn.onclick=()=>{
+
+    const c=
+        8+
+        game.permFire*7;
+
+    if(game.rp>=c){
+
+        game.rp-=c;
+
+        game.permFire++;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+/* =========================================================
+   TREE
+========================================================= */
+
+healthTreeBtn.onclick=()=>{
+
+    if(
+        game.cash>=
+        game.healthTreeCost
+    ){
+
+        game.cash-=
+            game.healthTreeCost;
+
+        game.baseHealthUpgrade++;
+
+        game.healthTreeCost*=2;
+
+        game.maxHP=
+            maxHealth();
+
+        game.hp=
+            game.maxHP;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+enemyTreeBtn.onclick=()=>{
+
+    if(
+        game.cash>=
+        game.enemyTreeCost
+    ){
+
+        game.cash-=
+            game.enemyTreeCost;
+
+        game.enemyCountUpgrade+=5;
+
+        game.enemyTreeCost*=2;
+
+        updateUI();
+
+        saveGame();
+    }
+};
+
+/* =========================================================
+   REBIRTH
+========================================================= */
+
+rebirthBtn.onclick=()=>{
+
+    const c=
+        rebirthCost();
+
+    if(game.cash>=c){
+
+        game.cash=0;
+
+        game.rebirths++;
+
+        game.rp+=5;
+
+        game.damage=1;
+        game.fireRate=1;
+        game.bulletSize=10;
+        game.bulletSpeed=500;
+
+        if(game.shotgun){
+
+            game.fireRate=1;
+            game.shotgunSpread=3;
+            game.shotgunSpreadLevel=0;
+        }
+
+        if(
+            !game.permanentAutoAim
+        )
+            game.autoAim=false;
+
+        restartWave();
+
+        saveGame();
+
+        updateUI();
+    }
+};
+
+/* =========================================================
+   ABILITIES
+========================================================= */
+
+function buyAbility(type){
+
+    const c=
+        abilityCost();
+
+    if(game.cash<c)
+        return;
+
+    if(type==="hack")
+        game.abilityHack=true;
+
+    if(type==="speed")
+        game.abilitySpeed=true;
+
+    if(type==="freeze")
+        game.abilityFreeze=true;
+
+    game.cash-=c;
+
+    game.abilityPriceMultiplier*=10;
+
+    saveGame();
+
+    updateUI();
+}
+
+hackBuy.onclick=()=>{
+    if(!game.abilityHack)
+        buyAbility("hack");
+};
+
+speedAbilityBuy.onclick=()=>{
+    if(!game.abilitySpeed)
+        buyAbility("speed");
+};
+
+freezeBuy.onclick=()=>{
+    if(!game.abilityFreeze)
+        buyAbility("freeze");
+};
+
+hackUse.onclick=()=>{
+
+    const now=
+        performance.now();
+
+    if(
+        game.abilityHack&&
+        now>=hackCooldownEnd
+    ){
+
+        hackActive=true;
+
+        hackEnd=
+            now+10000;
+
+        hackCooldownEnd=
+            now+40000;
+
+        showMessage(
+            "🏴 GET HACKED LOSER"
+        );
+    }
+};
+
+speedAbilityUse.onclick=()=>{
+
+    const now=
+        performance.now();
+
+    if(
+        game.abilitySpeed&&
+        now>=speedAbilityCooldownEnd
+    ){
+
+        speedAbilityActive=true;
+
+        speedAbilityEnd=
+            now+15000;
+
+        speedAbilityCooldownEnd=
+            now+60000;
+
+        showMessage(
+            "⚡ SPEEEEEEED!"
+        );
+    }
+};
+
+freezeUse.onclick=()=>{
+
+    const now=
+        performance.now();
+
+    if(
+        game.abilityFreeze&&
+        now>=freezeCooldownEnd
+    ){
+
+        freezeActive=true;
+
+        freezeEnd=
+            now+3000;
+
+        freezeCooldownEnd=
+            now+20000;
+
+        showMessage(
+            "🧊 FREEZE!"
+        );
+    }
+};
+
+cinemaBuy.onclick=()=>{
+
+    if(
+        game.abilityHack&&
+        game.abilitySpeed&&
+        game.abilityFreeze&&
+        !game.abilityCinema&&
+        game.cash>=1e13
+    ){
+
+        game.cash-=1e13;
+
+        game.abilityCinema=true;
+
+        showMessage(
+            "🎬 ABSOLUTE CIENMA!"
+        );
+
+        saveGame();
+
+        updateUI();
+    }
+};
+
+cinemaUse.onclick=()=>{
+
+    const now=
+        performance.now();
+
+    if(
+        game.abilityCinema&&
+        now>=cinemaCooldownEnd
+    ){
+
+        hackActive=true;
+
+        hackEnd=
+            now+10000;
+
+        speedAbilityActive=true;
+
+        speedAbilityEnd=
+            now+15000;
+
+        freezeActive=true;
+
+        freezeEnd=
+            now+3000;
+
+        cinemaCooldownEnd=
+            now+120000;
+
+        showMessage(
+            "🎬 ABSOLUTE CIENMA"
+        );
+    }
+};
+
+function updateAbilities(now){
+
+    if(
+        hackActive&&
+        now>=hackEnd
+    )
+        hackActive=false;
+
+    if(
+        speedAbilityActive&&
+        now>=speedAbilityEnd
+    )
+        speedAbilityActive=false;
+
+    if(
+        freezeActive&&
+        now>=freezeEnd
+    )
+        freezeActive=false;
+
+    const configs=[
+
+        [
+            game.abilityHack,
+            hackCooldownEnd,
+            hackEnd,
+            hackBuy,
+            hackUse,
+            hackCooldown
+        ],
+
+        [
+            game.abilitySpeed,
+            speedAbilityCooldownEnd,
+            speedAbilityEnd,
+            speedAbilityBuy,
+            speedAbilityUse,
+            speedAbilityCooldown
+        ],
+
+        [
+            game.abilityFreeze,
+            freezeCooldownEnd,
+            freezeEnd,
+            freezeBuy,
+            freezeUse,
+            freezeCooldown
+        ]
+    ];
+
+    for(
+        const c of configs
+    ){
+
+        const[
+            owned,
+            cooldown,
+            end,
+            buy,
+            use,
+            label
+        ]=c;
+
+        if(owned){
+
+            buy.textContent=
+                "✓ OWNED";
+
+            buy.disabled=true;
+
+            use.disabled=
+                now<cooldown;
+
+            if(now<end)
+                label.textContent=
+                    "ACTIVE: "+
+                    timeLeft(end)+
+                    "s";
+
+            else if(
+                now<cooldown
+            )
+                label.textContent=
+                    "Cooldown: "+
+                    timeLeft(cooldown)+
+                    "s";
+
+            else
+                label.textContent=
+                    "Ready";
+
+        }else{
+
+            buy.textContent=
+                "Buy — $"+
+                fmt(abilityCost());
+
+            buy.disabled=
+                game.cash<
+                abilityCost();
+
+            use.disabled=true;
+        }
+    }
+
+    if(game.abilityCinema){
+
+        cinemaBuy.textContent=
+            "✓ OWNED";
+
+        cinemaBuy.disabled=true;
+
+        cinemaUse.disabled=
+            now<cinemaCooldownEnd;
+
+        cinemaCooldown.textContent=
+            now<cinemaCooldownEnd
+                ?
+                "Cooldown: "+
+                timeLeft(
+                    cinemaCooldownEnd
+                )+
+                "s"
+                :
+                "Ready";
+
+    }else if(
+        game.abilityHack&&
+        game.abilitySpeed&&
+        game.abilityFreeze
+    ){
+
+        cinemaBuy.textContent=
+            "Buy — $10T";
+
+        cinemaBuy.disabled=
+            game.cash<1e13;
+
+        cinemaUse.disabled=true;
+
+        cinemaCooldown.textContent=
+            "Ready to purchase";
+
+    }else{
+
+        cinemaBuy.textContent=
+            "🔒 Requires all 3 abilities";
+
+        cinemaBuy.disabled=true;
+        cinemaUse.disabled=true;
+
+        cinemaCooldown.textContent=
+            "Locked";
+    }
+
+    const active=[];
+
+    if(hackActive)
+        active.push("🏴 HACKED");
+
+    if(speedAbilityActive)
+        active.push("⚡ SPEED");
+
+    if(freezeActive)
+        active.push("🧊 FROZEN");
+
+    abilityStatus.textContent=
+        active.length
+            ?
+            "ACTIVE: "+
+            active.join(" + ")
+            :
+            "No abilities active.";
+}
+
+/* =========================================================
+   ADMIN
+========================================================= */
+
+adminLoginBtn.onclick=()=>{
+
+    if(
+        adminCode.value===
+        "CHEESEISGOD"
+    ){
+
+        adminUnlocked=true;
+
+        adminControls.style.display=
+            "block";
+
+        adminLoginBtn.textContent=
+            "✅ ADMIN ACCESS GRANTED";
+
+        adminCode.disabled=true;
+
+    }else{
+
+        alert(
+            "❌ Incorrect admin code!"
+        );
+    }
+};
+
+addMoneyBtn.onclick=()=>{
+
+    if(!adminUnlocked)
+        return;
+
+    const amount=
+        Number(
+            adminMoney.value
+        );
+
+    if(amount>0)
+        game.cash+=amount;
+
+    updateUI();
+
+    saveGame();
+};
+
+setMultiplierBtn.onclick=()=>{
+
+    if(!adminUnlocked)
+        return;
+
+    const amount=
+        Number(
+            adminMultiplier.value
+        );
+
+    if(amount>=0)
+        game.adminMultiplier=
+            amount;
+
+    updateUI();
+
+    saveGame();
+};
+
+maxMoneyBtn.onclick=()=>{
+
+    if(!adminUnlocked)
+        return;
+
+    game.cash+=1e9;
+
+    updateUI();
+
+    saveGame();
+};
+
+adminRPBtn.onclick=()=>{
+
+    if(!adminUnlocked)
+        return;
+
+    game.rp+=10000;
+
+    updateUI();
+
+    saveGame();
+};
+
+adminWaveBtn.onclick=()=>{
+
+    if(!adminUnlocked)
+        return;
+
+    game.wave+=10;
+
+    enemiesKilled=0;
+
+    enemies=[];
+
+    bullets=[];
+
+    tankShells=[];
+
+    updateUI();
+
+    saveGame();
+};
+
+adminAccuracyBtn.onclick=()=>{
+
+    if(!adminUnlocked)
+        return;
+
+    game.autoAim=true;
+
+    game.autoAimAccuracy=1;
+
+    game.autoAimAccuracyLevel=23;
+
+    updateUI();
+
+    saveGame();
+};
+
+/* =========================================================
+   SAVE / LOAD
+========================================================= */
+
+function saveGame(){
+
+    try{
+
+        localStorage.setItem(
+            SAVE_KEY,
+            JSON.stringify(game)
+        );
+
+    }catch(e){
+
+        console.warn(
+            "Save failed",
+            e
+        );
+    }
+}
+
+function loadGame(){
+
+    const saved=
+        localStorage.getItem(
+            SAVE_KEY
+        );
+
+    if(!saved)
+        return;
+
+    try{
+
+        game={
+            ...game,
+            ...JSON.parse(saved)
+        };
+
+        game.fireRate=
+            Math.min(
+                game.shotgun
+                    ?
+                    SHOTGUN_FIRE_CAP
+                    :
+                    MAX_FIRE_RATE,
+                Math.max(
+                    .1,
+                    game.fireRate
+                )
+            );
+
+        game.bulletSpeed=
+            Math.min(
+                500,
+                Math.max(
+                    1,
+                    game.bulletSpeed
+                )
+            );
+
+        game.shotgunSpread=
+            Math.max(
+                3,
+                Math.min(
+                    MAX_PELLETS,
+                    game.shotgunSpread
+                )
+            );
+
+    }catch(e){
+
+        console.warn(
+            "Could not load save",
+            e
+        );
+    }
+}
+
+function resetGame(){
+
+    if(
+        confirm(
+            "Delete your entire save?"
+        )
+    ){
+
+        localStorage.removeItem(
+            SAVE_KEY
+        );
+
+        location.reload();
+    }
+}
+
+/* =========================================================
+   IDLE CASH
+========================================================= */
+
+setInterval(
+    ()=>{
+
+        if(running){
+
+            game.cash+=
+                Math.max(
+                    .5,
+                    damage()*
+                    game.shooters*
+                    .08*
+                    multiplier()
+                );
+
+            updateUI();
+        }
+
+    },
+    1000
+);
+
+/* =========================================================
+   AUTOSAVE
+========================================================= */
+
+setInterval(
+    saveGame,
+    10000
+);
+
+/* =========================================================
+   MESSAGE
+========================================================= */
+
+function showMessage(text){
+
+    message.textContent=text;
+
+    message.style.display=
+        "block";
+
+    clearTimeout(
+        messageTimer
+    );
+
+    messageTimer=
+        setTimeout(
+            ()=>{
+                message.style.display=
+                    "none";
+            },
+            1200
+        );
+}
+
+/* =========================================================
+   MAIN LOOP
+========================================================= */
+
+function gameLoop(time){
+
+    if(!running){
+
+        requestAnimationFrame(
+            gameLoop
+        );
+
+        return;
+    }
+
+    const dt=
+        Math.min(
+            .05,
+            Math.max(
+                0,
+                (time-lastTime)/
+                1000
+            )
+        );
+
+    lastTime=time;
+
+    updateAbilities(time);
+
+    updateDoubleMoney(time);
+
+    updatePlayer(dt);
+
+    spawnEnemies(dt);
+
+    updateEnemies(
+        dt,
+        time
+    );
+
+    updateBullets(dt);
+
+    updateShells(dt);
+
+    updateExplosions(dt);
+
+    updateTank(time);
+
+    /*
+       Player shooting.
+    */
+
+    if(
+        time-lastShot>=
+        1000/fireRate()
+    ){
+
+        shoot();
+
+        lastShot=time;
+    }
+
+    checkWave();
+
+    /*
+       DRAW
+    */
+
+    drawBackground();
+
+    drawEnemies();
+
+    drawBullets();
+
+    drawShells();
+
+    drawExplosions();
+
+    drawTank();
+
+    drawPlayer();
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+/* =========================================================
+   INITIALISE
+========================================================= */
+
+loadGame();
+
+game.maxHP=
+    maxHealth();
+
+game.hp=
+    Math.min(
+        game.hp,
+        game.maxHP
+    );
+
+resizeCanvas();
+
+positionPlayer();
+
+updateUI();
+
+</script>
+
+</body>
+</html>
