@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Idle Shooter V7</title>
 
 <style>
@@ -1350,6 +1352,34 @@ const BOSS_START_HP=1000;
 */
 const MAX_PELLETS=50;
 
+const MAX_ADMIN_CASH=1e15;
+const MAX_ADMIN_MULTIPLIER=1e6;
+
+/*
+   Salted hash of the admin code. The panel it guards only changes numbers
+   in this browser tab, so this gate is cosmetic: anything running in the
+   page can flip adminUnlocked. The hash exists so the code itself is not
+   shipped in plain text, not as a security boundary.
+*/
+const ADMIN_CODE_SALT="idleShooterV7:admin:";
+const ADMIN_CODE_HASH="35c28884";
+
+function hashAdminCode(code){
+
+    let hash=0x811c9dc5;
+
+    const input=ADMIN_CODE_SALT+code;
+
+    for(let i=0;i<input.length;i++){
+
+        hash^=input.charCodeAt(i);
+
+        hash=Math.imul(hash,0x01000193)>>>0;
+    }
+
+    return hash.toString(16).padStart(8,"0");
+}
+
 let game={
 
     cash:0,
@@ -1404,6 +1434,8 @@ let game={
     doubleMoney:false
 
 };
+
+const DEFAULT_GAME=Object.freeze({...game});
 
 let playerX=0;
 let playerY=0;
@@ -5113,8 +5145,8 @@ function updateAbilities(now){
 adminLoginBtn.onclick=()=>{
 
     if(
-        adminCode.value===
-        "CHEESEISGOD"
+        hashAdminCode(adminCode.value)===
+        ADMIN_CODE_HASH
     ){
 
         adminUnlocked=true;
@@ -5145,8 +5177,12 @@ addMoneyBtn.onclick=()=>{
             adminMoney.value
         );
 
-    if(amount>0)
-        game.cash+=amount;
+    if(Number.isFinite(amount)&&amount>0)
+        game.cash+=
+            Math.min(
+                amount,
+                MAX_ADMIN_CASH
+            );
 
     updateUI();
 
@@ -5163,9 +5199,12 @@ setMultiplierBtn.onclick=()=>{
             adminMultiplier.value
         );
 
-    if(amount>=0)
+    if(Number.isFinite(amount)&&amount>=0)
         game.adminMultiplier=
-            amount;
+            Math.min(
+                amount,
+                MAX_ADMIN_MULTIPLIER
+            );
 
     updateUI();
 
@@ -5254,6 +5293,53 @@ function saveGame(){
     }
 }
 
+/*
+   A save lives in localStorage, so it is untrusted input: only known keys
+   with the expected type survive, and every number has to be finite.
+*/
+function sanitizeSave(raw){
+
+    if(
+        typeof raw!=="object"||
+        raw===null||
+        Array.isArray(raw)
+    )
+        return null;
+
+    const clean={};
+
+    for(const key of Object.keys(DEFAULT_GAME)){
+
+        if(
+            !Object.prototype.hasOwnProperty.call(
+                raw,
+                key
+            )
+        )
+            continue;
+
+        const fallback=DEFAULT_GAME[key];
+        const value=raw[key];
+
+        if(typeof fallback==="boolean"){
+
+            if(typeof value==="boolean")
+                clean[key]=value;
+
+            continue;
+        }
+
+        if(
+            typeof value==="number"&&
+            Number.isFinite(value)
+        )
+            clean[key]=
+                Math.max(0,value);
+    }
+
+    return clean;
+}
+
 function loadGame(){
 
     const saved=
@@ -5266,10 +5352,24 @@ function loadGame(){
 
     try{
 
+        const clean=
+            sanitizeSave(
+                JSON.parse(saved)
+            );
+
+        if(!clean)
+            return;
+
         game={
             ...game,
-            ...JSON.parse(saved)
+            ...clean
         };
+
+        game.adminMultiplier=
+            Math.min(
+                MAX_ADMIN_MULTIPLIER,
+                game.adminMultiplier
+            );
 
         game.fireRate=
             Math.min(
@@ -5286,7 +5386,7 @@ function loadGame(){
 
         game.bulletSpeed=
             Math.min(
-                500,
+                MAX_BULLET_SPEED,
                 Math.max(
                     1,
                     game.bulletSpeed
