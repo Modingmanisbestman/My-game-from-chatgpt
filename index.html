@@ -1449,6 +1449,8 @@ let messageTimer=0;
 
 let adminUnlocked=false;
 
+let saveDeleted=false;
+
 const arena=
     document.getElementById("arena");
 
@@ -5374,14 +5376,34 @@ function readSave(){
 */
 function num(value,fallback){
 
-    const n=Number(value);
+    if(typeof value==="number")
+        return Number.isFinite(value)
+            ? value
+            : fallback;
 
-    return Number.isFinite(n)
-        ? n
-        : fallback;
+    /*
+       Numeric strings from older saves are still accepted,
+       but null, booleans and blanks are not: coercing them
+       to 0 would quietly wipe the field.
+    */
+    if(
+        typeof value==="string"&&
+        value.trim()!==""
+    ){
+
+        const n=Number(value);
+
+        if(Number.isFinite(n))
+            return n;
+    }
+
+    return fallback;
 }
 
 function saveGame(notify){
+
+    if(saveDeleted)
+        return false;
 
     try{
 
@@ -5556,6 +5578,13 @@ function resetGame(){
     )
         return;
 
+    /*
+       The reload is asynchronous, so block autosave first:
+       otherwise a pending autosave rewrites the save we
+       are deleting and the reset silently does nothing.
+    */
+    saveDeleted=true;
+
     try{
 
         localStorage.removeItem(
@@ -5563,6 +5592,8 @@ function resetGame(){
         );
 
     }catch(e){
+
+        saveDeleted=false;
 
         reportError(
             "Save could not be deleted",
