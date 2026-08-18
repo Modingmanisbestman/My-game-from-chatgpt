@@ -1345,6 +1345,17 @@ const MAX_BULLET_SPEED=500;
 
 const BOSS_START_HP=1000;
 
+const ENEMY_SIZE=40;
+const BOSS_SIZE=190;
+
+const OFFSCREEN_MARGIN=100;
+
+const SHOTGUN_COST=1e8;
+const TANK_COST=9e13;
+const CINEMA_COST=1e13;
+
+const MAX_BULLET_SIZE=20;
+
 /*
    No artificial maximum active-bullet count.
 */
@@ -1429,19 +1440,36 @@ let lastShot=0;
 let tankLastShot=0;
 let enemyLastShots=new Map();
 
-let hackActive=false;
-let hackEnd=0;
-let hackCooldownEnd=0;
+/*
+   Every ability shares the same runtime
+   shape: active flag, expiry and cooldown.
+*/
+const abilityState={
 
-let speedAbilityActive=false;
-let speedAbilityEnd=0;
-let speedAbilityCooldownEnd=0;
+    hack:{
+        active:false,
+        end:0,
+        cooldownEnd:0
+    },
 
-let freezeActive=false;
-let freezeEnd=0;
-let freezeCooldownEnd=0;
+    speed:{
+        active:false,
+        end:0,
+        cooldownEnd:0
+    },
 
-let cinemaCooldownEnd=0;
+    freeze:{
+        active:false,
+        end:0,
+        cooldownEnd:0
+    },
+
+    cinema:{
+        active:false,
+        end:0,
+        cooldownEnd:0
+    }
+};
 
 let doubleMoneyEnd=0;
 
@@ -1613,16 +1641,11 @@ function fireRate(){
         game.fireRate*
         (1+game.permFire*.1);
 
-    if(speedAbilityActive)
+    if(abilityState.speed.active)
         rate*=2;
 
-    const cap=
-        game.shotgun
-            ? SHOTGUN_FIRE_CAP
-            : MAX_FIRE_RATE;
-
     return Math.min(
-        cap,
+        fireRateCap(),
         rate
     );
 }
@@ -1681,6 +1704,206 @@ function hasAutoAim(){
 }
 
 /* =========================================================
+   SHARED GEOMETRY HELPERS
+========================================================= */
+
+function clamp(value,min,max){
+
+    return Math.max(
+        min,
+        Math.min(
+            max,
+            value
+        )
+    );
+}
+
+function enemySize(e){
+
+    return e.boss
+        ? BOSS_SIZE
+        : ENEMY_SIZE;
+}
+
+function enemyCenter(e){
+
+    const half=
+        enemySize(e)/2;
+
+    return {
+        x:e.x+half,
+        y:e.y+half
+    };
+}
+
+function distanceToEnemy(x,y,e){
+
+    const c=
+        enemyCenter(e);
+
+    return Math.hypot(
+        x-c.x,
+        y-c.y
+    );
+}
+
+function isOutsideArena(o){
+
+    return o.x<-OFFSCREEN_MARGIN||
+        o.x>canvas.width+OFFSCREEN_MARGIN||
+        o.y<-OFFSCREEN_MARGIN||
+        o.y>canvas.height+OFFSCREEN_MARGIN;
+}
+
+/* =========================================================
+   SHARED ENTITY HELPERS
+========================================================= */
+
+function damageEnemy(index,enemy,amount){
+
+    enemy.hp-=amount;
+
+    if(enemy.hp<=0)
+        killEnemy(
+            index,
+            enemy
+        );
+}
+
+function clearEntities(){
+
+    enemies=[];
+    bullets=[];
+    tankShells=[];
+    explosions=[];
+
+    enemiesKilled=0;
+    enemySpawnTimer=0;
+}
+
+/* =========================================================
+   SHARED UPGRADE PRICING
+========================================================= */
+
+function fireRateCap(){
+
+    return game.shotgun
+        ? SHOTGUN_FIRE_CAP
+        : MAX_FIRE_RATE;
+}
+
+function fireRateLevel(){
+
+    return Math.round(
+        (game.fireRate-1)*10
+    );
+}
+
+function damageCost(){
+    return cost(
+        10,
+        game.damage-1
+    );
+}
+
+function fireCost(){
+    return cost(
+        20,
+        fireRateLevel()
+    );
+}
+
+function sizeCost(){
+
+    return cost(
+        25,
+        Math.max(
+            0,
+            Math.round(
+                (game.bulletSize-10)/2
+            )
+        )
+    );
+}
+
+function speedCost(){
+
+    return cost(
+        30,
+        Math.max(
+            0,
+            Math.round(
+                (game.bulletSpeed-100)/50
+            )
+        )
+    );
+}
+
+function spreadCost(){
+
+    return cost(
+        100,
+        game.shotgunSpreadLevel
+    );
+}
+
+function cashBoostCost(){
+    return 10+game.cashBoost*10;
+}
+
+function permDamageCost(){
+    return 5+game.permDamage*5;
+}
+
+function permFireCost(){
+    return 8+game.permFire*7;
+}
+
+/* =========================================================
+   SHARED PURCHASE HELPERS
+========================================================= */
+
+function buyWithCash(
+    price,
+    apply,
+    save=true
+){
+
+    if(game.cash<price)
+        return false;
+
+    game.cash-=price;
+
+    apply();
+
+    updateUI();
+
+    if(save)
+        saveGame();
+
+    return true;
+}
+
+function buyWithRP(
+    price,
+    apply
+){
+
+    if(game.rp<price)
+        return false;
+
+    game.rp-=price;
+
+    apply();
+
+    updateUI();
+
+    saveGame();
+
+    return true;
+}
+
+/* =========================================================
    START
 ========================================================= */
 
@@ -1732,20 +1955,16 @@ function updatePlayer(dt){
     if(keys.d||keys.arrowright)
         playerX+=speed*dt;
 
-    playerX=Math.max(
+    playerX=clamp(
+        playerX,
         25,
-        Math.min(
-            canvas.width-25,
-            playerX
-        )
+        canvas.width-25
     );
 
-    playerY=Math.max(
+    playerY=clamp(
+        playerY,
         70,
-        Math.min(
-            canvas.height-35,
-            playerY
-        )
+        canvas.height-35
     );
 }
 
@@ -1769,13 +1988,11 @@ function currentGunAngle(){
 
         if(target){
 
-            const size=
-                target.boss
-                    ? 95
-                    : 20;
+            const c=
+                enemyCenter(target);
 
-            tx=target.x+size;
-            ty=target.y+size;
+            tx=c.x;
+            ty=c.y;
         }
     }
 
@@ -2152,15 +2369,13 @@ function spawnNormalEnemy(){
     )
         return;
 
-    const size=40;
-
     enemies.push({
 
         x:
             Math.random()*
             Math.max(
                 1,
-                canvas.width-size
+                canvas.width-ENEMY_SIZE
             ),
 
         y:65,
@@ -2190,7 +2405,7 @@ function spawnBoss(){
     enemies.push({
 
         x:
-            canvas.width/2-95,
+            canvas.width/2-BOSS_SIZE/2,
 
         y:65,
 
@@ -2489,15 +2704,11 @@ function getTarget(){
         const e of enemies
     ){
 
-        const size=
-            e.boss
-                ? 190
-                : 40;
-
         const d=
-            Math.hypot(
-                e.x+size/2-playerX,
-                e.y+size/2-playerY
+            distanceToEnemy(
+                playerX,
+                playerY,
+                e
             );
 
         if(d<bestDistance){
@@ -2561,18 +2772,11 @@ function shoot(){
 
     if(target){
 
-        const size=
-            target.boss
-                ? 190
-                : 40;
+        const c=
+            enemyCenter(target);
 
-        tx=
-            target.x+
-            size/2;
-
-        ty=
-            target.y+
-            size/2;
+        tx=c.x;
+        ty=c.y;
 
     }else{
 
@@ -2686,7 +2890,7 @@ function updateBullets(dt){
 
     const speed=
         Math.min(
-            500,
+            MAX_BULLET_SPEED,
             game.bulletSpeed
         );
 
@@ -2713,22 +2917,14 @@ function updateBullets(dt){
             )
         ){
 
-            const target=b.target;
-
-            const size=
-                target.boss
-                    ? 190
-                    : 40;
+            const c=
+                enemyCenter(b.target);
 
             const dx=
-                target.x+
-                size/2-
-                b.x;
+                c.x-b.x;
 
             const dy=
-                target.y+
-                size/2-
-                b.y;
+                c.y-b.y;
 
             const d=
                 Math.hypot(
@@ -2778,54 +2974,32 @@ function updateBullets(dt){
             const enemy=
                 enemies[e];
 
-            const size=
-                enemy.boss
-                    ? 190
-                    : 40;
-
             const d=
-                Math.hypot(
-                    b.x-
-                    (
-                        enemy.x+
-                        size/2
-                    ),
-                    b.y-
-                    (
-                        enemy.y+
-                        size/2
-                    )
+                distanceToEnemy(
+                    b.x,
+                    b.y,
+                    enemy
                 );
 
             if(
                 d<
-                size/2+
+                enemySize(enemy)/2+
                 game.bulletSize/2
             ){
 
-                enemy.hp-=
-                    b.damage;
+                damageEnemy(
+                    e,
+                    enemy,
+                    b.damage
+                );
 
                 hit=true;
-
-                if(enemy.hp<=0){
-
-                    killEnemy(
-                        e,
-                        enemy
-                    );
-                }
 
                 break;
             }
         }
 
-        if(
-            b.x<-100||
-            b.x>canvas.width+100||
-            b.y<-100||
-            b.y>canvas.height+100
-        )
+        if(isOutsideArena(b))
             hit=true;
 
         if(hit)
@@ -2840,6 +3014,22 @@ function updateBullets(dt){
    ENEMY DEATH
 ========================================================= */
 
+function killReward(
+    enemy,
+    rate,
+    minimum
+){
+
+    return Math.max(
+        minimum,
+        Math.floor(
+            enemy.maxHP*
+            rate*
+            multiplier()
+        )
+    );
+}
+
 function killEnemy(
     index,
     enemy
@@ -2847,17 +3037,12 @@ function killEnemy(
 
     if(enemy.boss){
 
-        const reward=
-            Math.max(
-                10000,
-                Math.floor(
-                    enemy.maxHP*
-                    5*
-                    multiplier()
-                )
+        game.cash+=
+            killReward(
+                enemy,
+                5,
+                10000
             );
-
-        game.cash+=reward;
 
         game.bossesDefeated++;
 
@@ -2868,13 +3053,10 @@ function killEnemy(
     }else{
 
         game.cash+=
-            Math.max(
-                1,
-                Math.floor(
-                    enemy.maxHP*
-                    2*
-                    multiplier()
-                )
+            killReward(
+                enemy,
+                2,
+                1
             );
 
         enemiesKilled++;
@@ -2908,24 +3090,14 @@ function enemyShoot(e,time){
 
     e.lastShot=time;
 
-    const size=
-        e.boss
-            ? 190
-            : 40;
-
-    const sx=
-        e.x+
-        size/2;
-
-    const sy=
-        e.y+
-        size/2;
+    const c=
+        enemyCenter(e);
 
     const dx=
-        playerX-sx;
+        playerX-c.x;
 
     const dy=
-        playerY-sy;
+        playerY-c.y;
 
     const d=
         Math.hypot(
@@ -2937,8 +3109,8 @@ function enemyShoot(e,time){
 
         enemy:true,
 
-        x:sx,
-        y:sy,
+        x:c.x,
+        y:c.y,
 
         vx:dx/d,
         vy:dy/d
@@ -2954,7 +3126,7 @@ function updateEnemies(
     time
 ){
 
-    if(freezeActive)
+    if(abilityState.freeze.active)
         return;
 
     for(
@@ -2973,7 +3145,7 @@ function updateEnemies(
         if(e.boss)
             speed*=.5;
 
-        if(hackActive)
+        if(abilityState.hack.active)
             speed*=.5;
 
         e.y+=
@@ -2988,16 +3160,12 @@ function updateEnemies(
             dt;
 
         const size=
-            e.boss
-                ? 190
-                : 40;
+            enemySize(e);
 
-        e.x=Math.max(
+        e.x=clamp(
+            e.x,
             0,
-            Math.min(
-                canvas.width-size,
-                e.x
-            )
+            canvas.width-size
         );
 
         enemyShoot(
@@ -3018,9 +3186,10 @@ function updateEnemies(
         }
 
         const d=
-            Math.hypot(
-                e.x+size/2-playerX,
-                e.y+size/2-playerY
+            distanceToEnemy(
+                playerX,
+                playerY,
+                e
             );
 
         if(
@@ -3048,12 +3217,10 @@ function tankPosition(){
     return {
 
         x:
-            Math.max(
+            clamp(
+                playerX-100,
                 100,
-                Math.min(
-                    canvas.width-100,
-                    playerX-100
-                )
+                canvas.width-100
             ),
 
         y:
@@ -3069,17 +3236,15 @@ function tankAngle(){
     if(!target)
         return -Math.PI/2;
 
-    const size=
-        target.boss
-            ? 190
-            : 40;
+    const c=
+        enemyCenter(target);
+
+    const p=
+        tankPosition();
 
     return Math.atan2(
-        target.y+size/2-
-        tankPosition().y,
-
-        target.x+size/2-
-        tankPosition().x
+        c.y-p.y,
+        c.x-p.x
     );
 }
 
@@ -3324,26 +3489,14 @@ function updateShells(dt){
                 const enemy=
                     enemies[e];
 
-                const size=
-                    enemy.boss
-                        ? 190
-                        : 40;
-
                 const d=
-                    Math.hypot(
-                        s.x-
-                        (
-                            enemy.x+
-                            size/2
-                        ),
-                        s.y-
-                        (
-                            enemy.y+
-                            size/2
-                        )
+                    distanceToEnemy(
+                        s.x,
+                        s.y,
+                        enemy
                     );
 
-                if(d<size){
+                if(d<enemySize(enemy)){
 
                     createExplosion(
                         s.x,
@@ -3365,40 +3518,19 @@ function updateShells(dt){
                         const other=
                             enemies[j];
 
-                        const osize=
-                            other.boss
-                                ? 190
-                                : 40;
-
                         const blast=
-                            Math.hypot(
-                                s.x-
-                                (
-                                    other.x+
-                                    osize/2
-                                ),
-                                s.y-
-                                (
-                                    other.y+
-                                    osize/2
-                                )
+                            distanceToEnemy(
+                                s.x,
+                                s.y,
+                                other
                             );
 
-                        if(blast<100){
-
-                            other.hp-=
-                                s.damage;
-
-                            if(
-                                other.hp<=0
-                            ){
-
-                                killEnemy(
-                                    j,
-                                    other
-                                );
-                            }
-                        }
+                        if(blast<100)
+                            damageEnemy(
+                                j,
+                                other,
+                                s.damage
+                            );
                     }
 
                     remove=true;
@@ -3422,12 +3554,7 @@ function updateShells(dt){
             }
         }
 
-        if(
-            s.x<-100||
-            s.x>canvas.width+100||
-            s.y<-100||
-            s.y>canvas.height+100
-        )
+        if(isOutsideArena(s))
             remove=true;
 
         if(remove)
@@ -3553,13 +3680,7 @@ function die(){
 
 function restartWave(){
 
-    enemies=[];
-    bullets=[];
-    tankShells=[];
-    explosions=[];
-
-    enemiesKilled=0;
-    enemySpawnTimer=0;
+    clearEntities();
 
     game.hp=
         maxHealth();
@@ -3617,6 +3738,28 @@ function spawnEnemies(dt){
     }
 }
 
+function advanceWave(){
+
+    game.wave++;
+
+    enemiesKilled=0;
+
+    game.cash+=
+        Math.floor(
+            100*
+            game.wave*
+            multiplier()
+        );
+
+    showMessage(
+        "🌊 WAVE "+
+        game.wave
+    );
+
+    saveGame();
+    updateUI();
+}
+
 function checkWave(){
 
     if(isBossWave()){
@@ -3624,25 +3767,8 @@ function checkWave(){
         if(
             enemies.length===0&&
             enemiesKilled===0
-        ){
-
-            game.wave++;
-
-            game.cash+=
-                Math.floor(
-                    100*
-                    game.wave*
-                    multiplier()
-                );
-
-            showMessage(
-                "🌊 WAVE "+
-                game.wave
-            );
-
-            saveGame();
-            updateUI();
-        }
+        )
+            advanceWave();
 
         return;
     }
@@ -3651,27 +3777,8 @@ function checkWave(){
         enemiesKilled>=
         enemiesPerWave()&&
         enemies.length===0
-    ){
-
-        game.wave++;
-
-        enemiesKilled=0;
-
-        game.cash+=
-            Math.floor(
-                100*
-                game.wave*
-                multiplier()
-            );
-
-        showMessage(
-            "🌊 WAVE "+
-            game.wave
-        );
-
-        saveGame();
-        updateUI();
-    }
+    )
+        advanceWave();
 }
 
 /* =========================================================
@@ -3869,17 +3976,41 @@ autoToggle.onclick=()=>{
 ========================================================= */
 
 function setButton(
-    id,
+    button,
     text,
     enabled
 ){
 
     const b=
-        document.getElementById(id);
+        typeof button==="string"
+            ? document.getElementById(button)
+            : button;
 
     b.textContent=text;
 
     b.disabled=!enabled;
+}
+
+/*
+   Buttons that flip between an "already
+   owned" state and a purchase state.
+*/
+function setOwnedButton(
+    button,
+    owned,
+    ownedText,
+    buyText,
+    affordable
+){
+
+    setButton(
+        button,
+        owned
+            ? ownedText
+            : buyText,
+        !owned&&
+        affordable
+    );
 }
 
 /* =========================================================
@@ -3942,7 +4073,7 @@ function updateUI(){
 
     speedValue.textContent=
         Math.min(
-            500,
+            MAX_BULLET_SPEED,
             game.bulletSpeed
         );
 
@@ -3953,16 +4084,10 @@ function updateUI(){
        Damage
     */
 
-    const damageCost=
-        cost(
-            10,
-            game.damage-1
-        );
-
     setButton(
-        "damageBtn",
-        "$"+fmt(damageCost),
-        game.cash>=damageCost
+        damageBtn,
+        "$"+fmt(damageCost()),
+        game.cash>=damageCost()
     );
 
     /*
@@ -3970,16 +4095,14 @@ function updateUI(){
     */
 
     const cap=
-        game.shotgun
-            ? SHOTGUN_FIRE_CAP
-            : MAX_FIRE_RATE;
+        fireRateCap();
 
     if(
         game.fireRate>=cap
     ){
 
         setButton(
-            "fireBtn",
+            fireBtn,
             "🔒 MAX — "+
             cap+
             "/s",
@@ -3988,23 +4111,10 @@ function updateUI(){
 
     }else{
 
-        const fireLevel=
-            Math.round(
-                (
-                    game.fireRate-1
-                )*10
-            );
-
-        const c=
-            cost(
-                20,
-                fireLevel
-            );
-
         setButton(
-            "fireBtn",
-            "$"+fmt(c),
-            game.cash>=c
+            fireBtn,
+            "$"+fmt(fireCost()),
+            game.cash>=fireCost()
         );
     }
 
@@ -4012,53 +4122,24 @@ function updateUI(){
        Size
     */
 
-    const sizeCost=
-        cost(
-            25,
-            Math.max(
-                0,
-                Math.round(
-                    (
-                        game.bulletSize-10
-                    )/2
-                )
-            )
-        );
-
     setButton(
-        "sizeBtn",
-        "$"+fmt(sizeCost),
-        game.cash>=sizeCost&&
-        game.bulletSize<20
+        sizeBtn,
+        "$"+fmt(sizeCost()),
+        game.cash>=sizeCost()&&
+        game.bulletSize<MAX_BULLET_SIZE
     );
 
     /*
        Speed
     */
 
-    const speedLevel=
-        Math.round(
-            (
-                game.bulletSpeed-100
-            )/50
-        );
-
-    const speedCost=
-        cost(
-            30,
-            Math.max(
-                0,
-                speedLevel
-            )
-        );
-
     setButton(
-        "speedBtn",
-        game.bulletSpeed>=500
-            ? "🔒 MAX — 500"
-            : "$"+fmt(speedCost),
-        game.cash>=speedCost&&
-        game.bulletSpeed<500
+        speedBtn,
+        game.bulletSpeed>=MAX_BULLET_SPEED
+            ? "🔒 MAX — "+MAX_BULLET_SPEED
+            : "$"+fmt(speedCost()),
+        game.cash>=speedCost()&&
+        game.bulletSpeed<MAX_BULLET_SPEED
     );
 
     /*
@@ -4066,7 +4147,7 @@ function updateUI(){
     */
 
     setButton(
-        "shooterBtn",
+        shooterBtn,
         "$"+fmt(game.shooterCost),
         game.cash>=game.shooterCost
     );
@@ -4080,44 +4161,36 @@ function updateUI(){
             ? "UNLOCKED"
             : "LOCKED";
 
+    setOwnedButton(
+        shotgunBtn,
+        game.shotgun,
+        "✓ SHOTGUN EQUIPPED",
+        "💥 Buy Shotgun — $100M",
+        game.cash>=SHOTGUN_COST
+    );
+
     if(game.shotgun){
-
-        shotgunBtn.textContent=
-            "✓ SHOTGUN EQUIPPED";
-
-        shotgunBtn.disabled=true;
 
         spreadValue.textContent=
             game.shotgunSpread;
 
-        const spreadCost=
-            cost(
-                100,
-                game.shotgunSpreadLevel
-            );
-
         setButton(
-            "spreadBtn",
+            spreadBtn,
             "Upgrade Spread — $"+
-            fmt(spreadCost),
-            game.cash>=spreadCost
+            fmt(spreadCost()),
+            game.cash>=spreadCost()
         );
 
     }else{
 
-        shotgunBtn.textContent=
-            "💥 Buy Shotgun — $100M";
-
-        shotgunBtn.disabled=
-            game.cash<1e8;
-
         spreadValue.textContent=
             "3";
 
-        spreadBtn.textContent=
-            "🔒 Unlock Shotgun First";
-
-        spreadBtn.disabled=true;
+        setButton(
+            spreadBtn,
+            "🔒 Unlock Shotgun First",
+            false
+        );
     }
 
     /*
@@ -4129,21 +4202,13 @@ function updateUI(){
             ? "OWNED"
             : "NOT OWNED";
 
-    if(game.tank){
-
-        tankBuy.textContent=
-            "✓ TANK OWNED";
-
-        tankBuy.disabled=true;
-
-    }else{
-
-        tankBuy.textContent=
-            "🪖 Buy Tank — $90T";
-
-        tankBuy.disabled=
-            game.cash<9e13;
-    }
+    setOwnedButton(
+        tankBuy,
+        game.tank,
+        "✓ TANK OWNED",
+        "🪖 Buy Tank — $90T",
+        game.cash>=TANK_COST
+    );
 
     /*
        Auto aim
@@ -4169,19 +4234,17 @@ function updateUI(){
             100
         )+"%";
 
-    autoAimBtn.textContent=
-        hasAutoAim()
-            ?
-            "✓ Auto Aim Active"
-            :
-            "🎯 Buy Auto Aim — $"+
-            fmt(game.autoAimCost);
+    setOwnedButton(
+        autoAimBtn,
+        hasAutoAim(),
+        "✓ Auto Aim Active",
+        "🎯 Buy Auto Aim — $"+
+        fmt(game.autoAimCost),
+        game.cash>=game.autoAimCost
+    );
 
-    autoAimBtn.disabled=
-        hasAutoAim()||
-        game.cash<game.autoAimCost;
-
-    accuracyBtn.textContent=
+    setButton(
+        accuracyBtn,
         !hasAutoAim()
             ?
             "🔒 Unlock Auto Aim First"
@@ -4191,12 +4254,11 @@ function updateUI(){
                 "🎯 Accuracy MAX"
                 :
                 "🎯 Accuracy Upgrade — $"+
-                fmt(accuracyCost());
-
-    accuracyBtn.disabled=
-        !hasAutoAim()||
-        game.autoAimAccuracy>=1||
-        game.cash<accuracyCost();
+                fmt(accuracyCost()),
+        hasAutoAim()&&
+        game.autoAimAccuracy<1&&
+        game.cash>=accuracyCost()
+    );
 
     permanentAutoAimBtn.disabled=
         game.permanentAutoAim||
@@ -4213,7 +4275,7 @@ function updateUI(){
         fmt(rCost);
 
     setButton(
-        "rebirthBtn",
+        rebirthBtn,
         "♻️ REBIRTH",
         game.cash>=rCost
     );
@@ -4236,34 +4298,22 @@ function updateUI(){
         game.permFire*10+
         "%";
 
-    const cashBoostCost=
-        10+
-        game.cashBoost*10;
-
-    const permDamageCost=
-        5+
-        game.permDamage*5;
-
-    const permFireCost=
-        8+
-        game.permFire*7;
-
     setButton(
-        "cashBoostBtn",
-        cashBoostCost+" RP",
-        game.rp>=cashBoostCost
+        cashBoostBtn,
+        cashBoostCost()+" RP",
+        game.rp>=cashBoostCost()
     );
 
     setButton(
-        "permDamageBtn",
-        permDamageCost+" RP",
-        game.rp>=permDamageCost
+        permDamageBtn,
+        permDamageCost()+" RP",
+        game.rp>=permDamageCost()
     );
 
     setButton(
-        "permFireBtn",
-        permFireCost+" RP",
-        game.rp>=permFireCost
+        permFireBtn,
+        permFireCost()+" RP",
+        game.rp>=permFireCost()
     );
 
     /*
@@ -4278,14 +4328,14 @@ function updateUI(){
         game.enemyCountUpgrade;
 
     setButton(
-        "healthTreeBtn",
+        healthTreeBtn,
         "Buy — $"+
         fmt(game.healthTreeCost),
         game.cash>=game.healthTreeCost
     );
 
     setButton(
-        "enemyTreeBtn",
+        enemyTreeBtn,
         "Buy — $"+
         fmt(game.enemyTreeCost),
         game.cash>=game.enemyTreeCost
@@ -4302,127 +4352,86 @@ function updateUI(){
 
 damageBtn.onclick=()=>{
 
-    const c=
-        cost(
-            10,
-            game.damage-1
-        );
-
-    if(game.cash>=c){
-
-        game.cash-=c;
-        game.damage++;
-
-        updateUI();
-    }
+    buyWithCash(
+        damageCost(),
+        ()=>{
+            game.damage++;
+        },
+        false
+    );
 };
 
 fireBtn.onclick=()=>{
 
     const cap=
-        game.shotgun
-            ? SHOTGUN_FIRE_CAP
-            : MAX_FIRE_RATE;
+        fireRateCap();
 
     if(
         game.fireRate>=cap
     )
         return;
 
-    const level=
-        Math.round(
-            (
-                game.fireRate-1
-            )*10
-        );
+    buyWithCash(
+        fireCost(),
+        ()=>{
 
-    const c=
-        cost(
-            20,
-            level
-        );
-
-    if(game.cash>=c){
-
-        game.cash-=c;
-
-        game.fireRate=
-            Math.min(
-                cap,
-                Math.round(
-                    (
-                        game.fireRate+
-                        .1
-                    )*10
-                )/10
-            );
-
-        updateUI();
-    }
+            game.fireRate=
+                Math.min(
+                    cap,
+                    Math.round(
+                        (
+                            game.fireRate+
+                            .1
+                        )*10
+                    )/10
+                );
+        },
+        false
+    );
 };
 
 sizeBtn.onclick=()=>{
 
-    if(game.bulletSize>=20)
+    if(
+        game.bulletSize>=
+        MAX_BULLET_SIZE
+    )
         return;
 
-    const c=
-        cost(
-            25,
-            Math.round(
-                (
-                    game.bulletSize-10
-                )/2
-            )
-        );
+    buyWithCash(
+        sizeCost(),
+        ()=>{
 
-    if(game.cash>=c){
-
-        game.cash-=c;
-
-        game.bulletSize=
-            Math.min(
-                20,
-                game.bulletSize+2
-            );
-
-        updateUI();
-    }
+            game.bulletSize=
+                Math.min(
+                    MAX_BULLET_SIZE,
+                    game.bulletSize+2
+                );
+        },
+        false
+    );
 };
 
 speedBtn.onclick=()=>{
 
-    if(game.bulletSpeed>=500)
+    if(
+        game.bulletSpeed>=
+        MAX_BULLET_SPEED
+    )
         return;
 
-    const level=
-        Math.round(
-            (
-                game.bulletSpeed-100
-            )/50
-        );
+    buyWithCash(
+        speedCost(),
+        ()=>{
 
-    const c=
-        cost(
-            30,
-            Math.max(
-                0,
-                level
-            )
-        );
-
-    if(game.cash>=c){
-
-        game.cash-=c;
-
-        game.bulletSpeed=
-            Math.min(
-                500,
-                game.bulletSpeed+50
-            );
-
-        updateUI();
-    }
+            game.bulletSpeed=
+                Math.min(
+                    MAX_BULLET_SPEED,
+                    game.bulletSpeed+50
+                );
+        },
+        false
+    );
 };
 
 /* =========================================================
@@ -4431,22 +4440,15 @@ speedBtn.onclick=()=>{
 
 shooterBtn.onclick=()=>{
 
-    if(
-        game.cash>=
-        game.shooterCost
-    ){
+    buyWithCash(
+        game.shooterCost,
+        ()=>{
 
-        game.cash-=
-            game.shooterCost;
+            game.shooters++;
 
-        game.shooters++;
-
-        game.shooterCost*=10;
-
-        updateUI();
-
-        saveGame();
-    }
+            game.shooterCost*=10;
+        }
+    );
 };
 
 /* =========================================================
@@ -4455,29 +4457,26 @@ shooterBtn.onclick=()=>{
 
 shotgunBtn.onclick=()=>{
 
-    if(
-        !game.shotgun&&
-        game.cash>=1e8
-    ){
+    if(game.shotgun)
+        return;
 
-        game.cash-=1e8;
+    buyWithCash(
+        SHOTGUN_COST,
+        ()=>{
 
-        game.shotgun=true;
+            game.shotgun=true;
 
-        game.fireRate=1;
+            game.fireRate=1;
 
-        game.shotgunSpread=3;
+            game.shotgunSpread=3;
 
-        game.shotgunSpreadLevel=0;
+            game.shotgunSpreadLevel=0;
 
-        showMessage(
-            "💥 SHOTGUN EQUIPPED!"
-        );
-
-        updateUI();
-
-        saveGame();
-    }
+            showMessage(
+                "💥 SHOTGUN EQUIPPED!"
+            );
+        }
+    );
 };
 
 spreadBtn.onclick=()=>{
@@ -4485,28 +4484,19 @@ spreadBtn.onclick=()=>{
     if(!game.shotgun)
         return;
 
-    const c=
-        cost(
-            100,
-            game.shotgunSpreadLevel
-        );
+    buyWithCash(
+        spreadCost(),
+        ()=>{
 
-    if(game.cash>=c){
+            game.shotgunSpreadLevel++;
 
-        game.cash-=c;
-
-        game.shotgunSpreadLevel++;
-
-        game.shotgunSpread=
-            Math.min(
-                MAX_PELLETS,
-                game.shotgunSpread+2
-            );
-
-        updateUI();
-
-        saveGame();
-    }
+            game.shotgunSpread=
+                Math.min(
+                    MAX_PELLETS,
+                    game.shotgunSpread+2
+                );
+        }
+    );
 };
 
 /* =========================================================
@@ -4515,25 +4505,20 @@ spreadBtn.onclick=()=>{
 
 tankBuy.onclick=()=>{
 
-    const costTank=9e13;
+    if(game.tank)
+        return;
 
-    if(
-        !game.tank&&
-        game.cash>=costTank
-    ){
+    buyWithCash(
+        TANK_COST,
+        ()=>{
 
-        game.cash-=costTank;
+            game.tank=true;
 
-        game.tank=true;
-
-        showMessage(
-            "🪖 TANK SUPPORT ARRIVED!"
-        );
-
-        updateUI();
-
-        saveGame();
-    }
+            showMessage(
+                "🪖 TANK SUPPORT ARRIVED!"
+            );
+        }
+    );
 };
 
 /* =========================================================
@@ -4542,68 +4527,56 @@ tankBuy.onclick=()=>{
 
 autoAimBtn.onclick=()=>{
 
-    if(
-        !hasAutoAim()&&
-        game.cash>=game.autoAimCost
-    ){
+    if(hasAutoAim())
+        return;
 
-        game.cash-=
-            game.autoAimCost;
-
-        game.autoAim=true;
-
-        updateUI();
-
-        saveGame();
-    }
+    buyWithCash(
+        game.autoAimCost,
+        ()=>{
+            game.autoAim=true;
+        }
+    );
 };
 
 accuracyBtn.onclick=()=>{
 
-    const c=
-        accuracyCost();
-
     if(
-        hasAutoAim()&&
-        game.cash>=c&&
-        game.autoAimAccuracy<1
-    ){
+        !hasAutoAim()||
+        game.autoAimAccuracy>=1
+    )
+        return;
 
-        game.cash-=c;
+    buyWithCash(
+        accuracyCost(),
+        ()=>{
 
-        game.autoAimAccuracyLevel++;
+            game.autoAimAccuracyLevel++;
 
-        game.autoAimAccuracy=
-            Math.min(
-                1,
-                .08+
-                game.autoAimAccuracyLevel*
-                .04
-            );
-
-        updateUI();
-
-        saveGame();
-    }
+            game.autoAimAccuracy=
+                Math.min(
+                    1,
+                    .08+
+                    game.autoAimAccuracyLevel*
+                    .04
+                );
+        }
+    );
 };
 
 permanentAutoAimBtn.onclick=()=>{
 
-    if(
-        !game.permanentAutoAim&&
-        game.rp>=20
-    ){
+    if(game.permanentAutoAim)
+        return;
 
-        game.rp-=20;
+    buyWithRP(
+        20,
+        ()=>{
 
-        game.permanentAutoAim=true;
+            game.permanentAutoAim=true;
 
-        game.autoAim=true;
-
-        updateUI();
-
-        saveGame();
-    }
+            game.autoAim=true;
+        }
+    );
 };
 
 /* =========================================================
@@ -4612,56 +4585,32 @@ permanentAutoAimBtn.onclick=()=>{
 
 cashBoostBtn.onclick=()=>{
 
-    const c=
-        10+
-        game.cashBoost*10;
-
-    if(game.rp>=c){
-
-        game.rp-=c;
-
-        game.cashBoost++;
-
-        updateUI();
-
-        saveGame();
-    }
+    buyWithRP(
+        cashBoostCost(),
+        ()=>{
+            game.cashBoost++;
+        }
+    );
 };
 
 permDamageBtn.onclick=()=>{
 
-    const c=
-        5+
-        game.permDamage*5;
-
-    if(game.rp>=c){
-
-        game.rp-=c;
-
-        game.permDamage++;
-
-        updateUI();
-
-        saveGame();
-    }
+    buyWithRP(
+        permDamageCost(),
+        ()=>{
+            game.permDamage++;
+        }
+    );
 };
 
 permFireBtn.onclick=()=>{
 
-    const c=
-        8+
-        game.permFire*7;
-
-    if(game.rp>=c){
-
-        game.rp-=c;
-
-        game.permFire++;
-
-        updateUI();
-
-        saveGame();
-    }
+    buyWithRP(
+        permFireCost(),
+        ()=>{
+            game.permFire++;
+        }
+    );
 };
 
 /* =========================================================
@@ -4670,48 +4619,34 @@ permFireBtn.onclick=()=>{
 
 healthTreeBtn.onclick=()=>{
 
-    if(
-        game.cash>=
-        game.healthTreeCost
-    ){
+    buyWithCash(
+        game.healthTreeCost,
+        ()=>{
 
-        game.cash-=
-            game.healthTreeCost;
+            game.baseHealthUpgrade++;
 
-        game.baseHealthUpgrade++;
+            game.healthTreeCost*=2;
 
-        game.healthTreeCost*=2;
+            game.maxHP=
+                maxHealth();
 
-        game.maxHP=
-            maxHealth();
-
-        game.hp=
-            game.maxHP;
-
-        updateUI();
-
-        saveGame();
-    }
+            game.hp=
+                game.maxHP;
+        }
+    );
 };
 
 enemyTreeBtn.onclick=()=>{
 
-    if(
-        game.cash>=
-        game.enemyTreeCost
-    ){
+    buyWithCash(
+        game.enemyTreeCost,
+        ()=>{
 
-        game.cash-=
-            game.enemyTreeCost;
+            game.enemyCountUpgrade+=5;
 
-        game.enemyCountUpgrade+=5;
-
-        game.enemyTreeCost*=2;
-
-        updateUI();
-
-        saveGame();
-    }
+            game.enemyTreeCost*=2;
+        }
+    );
 };
 
 /* =========================================================
@@ -4720,181 +4655,191 @@ enemyTreeBtn.onclick=()=>{
 
 rebirthBtn.onclick=()=>{
 
-    const c=
-        rebirthCost();
+    if(
+        game.cash<rebirthCost()
+    )
+        return;
 
-    if(game.cash>=c){
+    game.cash=0;
 
-        game.cash=0;
+    game.rebirths++;
 
-        game.rebirths++;
+    game.rp+=5;
 
-        game.rp+=5;
+    game.damage=1;
+    game.fireRate=1;
+    game.bulletSize=10;
+    game.bulletSpeed=MAX_BULLET_SPEED;
 
-        game.damage=1;
-        game.fireRate=1;
-        game.bulletSize=10;
-        game.bulletSpeed=500;
+    if(game.shotgun){
 
-        if(game.shotgun){
-
-            game.fireRate=1;
-            game.shotgunSpread=3;
-            game.shotgunSpreadLevel=0;
-        }
-
-        if(
-            !game.permanentAutoAim
-        )
-            game.autoAim=false;
-
-        restartWave();
-
-        saveGame();
-
-        updateUI();
+        game.shotgunSpread=3;
+        game.shotgunSpreadLevel=0;
     }
+
+    if(
+        !game.permanentAutoAim
+    )
+        game.autoAim=false;
+
+    restartWave();
+
+    saveGame();
+
+    updateUI();
 };
 
 /* =========================================================
    ABILITIES
 ========================================================= */
 
-function buyAbility(type){
+/*
+   Every ability is described once here and
+   driven by shared buy/activate/refresh code.
+*/
+const ABILITIES=[
 
-    const c=
-        abilityCost();
+    {
+        key:"hack",
+        owned:"abilityHack",
+        duration:10000,
+        cooldown:40000,
+        message:"🏴 GET HACKED LOSER",
+        activeLabel:"🏴 HACKED",
+        buy:hackBuy,
+        use:hackUse,
+        label:hackCooldown
+    },
 
-    if(game.cash<c)
-        return;
+    {
+        key:"speed",
+        owned:"abilitySpeed",
+        duration:15000,
+        cooldown:60000,
+        message:"⚡ SPEEEEEEED!",
+        activeLabel:"⚡ SPEED",
+        buy:speedAbilityBuy,
+        use:speedAbilityUse,
+        label:speedAbilityCooldown
+    },
 
-    if(type==="hack")
-        game.abilityHack=true;
+    {
+        key:"freeze",
+        owned:"abilityFreeze",
+        duration:3000,
+        cooldown:20000,
+        message:"🧊 FREEZE!",
+        activeLabel:"🧊 FROZEN",
+        buy:freezeBuy,
+        use:freezeUse,
+        label:freezeCooldown
+    }
+];
 
-    if(type==="speed")
-        game.abilitySpeed=true;
+function ownsAllAbilities(){
 
-    if(type==="freeze")
-        game.abilityFreeze=true;
-
-    game.cash-=c;
-
-    game.abilityPriceMultiplier*=10;
-
-    saveGame();
-
-    updateUI();
+    return ABILITIES.every(
+        a=>game[a.owned]
+    );
 }
 
-hackBuy.onclick=()=>{
-    if(!game.abilityHack)
-        buyAbility("hack");
-};
+function buyAbility(ability){
 
-speedAbilityBuy.onclick=()=>{
-    if(!game.abilitySpeed)
-        buyAbility("speed");
-};
+    if(game[ability.owned])
+        return;
 
-freezeBuy.onclick=()=>{
-    if(!game.abilityFreeze)
-        buyAbility("freeze");
-};
+    buyWithCash(
+        abilityCost(),
+        ()=>{
 
-hackUse.onclick=()=>{
+            game[ability.owned]=true;
 
-    const now=
-        performance.now();
+            game.abilityPriceMultiplier*=10;
+        }
+    );
+}
 
-    if(
-        game.abilityHack&&
-        now>=hackCooldownEnd
-    ){
+function activateAbility(
+    ability,
+    now,
+    applyCooldown=true
+){
 
-        hackActive=true;
+    const s=
+        abilityState[ability.key];
 
-        hackEnd=
-            now+10000;
+    s.active=true;
 
-        hackCooldownEnd=
-            now+40000;
+    s.end=
+        now+ability.duration;
 
-        showMessage(
-            "🏴 GET HACKED LOSER"
+    if(applyCooldown)
+        s.cooldownEnd=
+            now+ability.cooldown;
+}
+
+function cooldownLabel(state,now){
+
+    if(now<state.end)
+        return "ACTIVE: "+
+            timeLeft(state.end)+
+            "s";
+
+    if(now<state.cooldownEnd)
+        return "Cooldown: "+
+            timeLeft(state.cooldownEnd)+
+            "s";
+
+    return "Ready";
+}
+
+for(
+    const ability of ABILITIES
+){
+
+    ability.buy.onclick=()=>{
+        buyAbility(ability);
+    };
+
+    ability.use.onclick=()=>{
+
+        const now=
+            performance.now();
+
+        if(
+            !game[ability.owned]||
+            now<abilityState[ability.key].cooldownEnd
+        )
+            return;
+
+        activateAbility(
+            ability,
+            now
         );
-    }
-};
 
-speedAbilityUse.onclick=()=>{
-
-    const now=
-        performance.now();
-
-    if(
-        game.abilitySpeed&&
-        now>=speedAbilityCooldownEnd
-    ){
-
-        speedAbilityActive=true;
-
-        speedAbilityEnd=
-            now+15000;
-
-        speedAbilityCooldownEnd=
-            now+60000;
-
-        showMessage(
-            "⚡ SPEEEEEEED!"
-        );
-    }
-};
-
-freezeUse.onclick=()=>{
-
-    const now=
-        performance.now();
-
-    if(
-        game.abilityFreeze&&
-        now>=freezeCooldownEnd
-    ){
-
-        freezeActive=true;
-
-        freezeEnd=
-            now+3000;
-
-        freezeCooldownEnd=
-            now+20000;
-
-        showMessage(
-            "🧊 FREEZE!"
-        );
-    }
-};
+        showMessage(ability.message);
+    };
+}
 
 cinemaBuy.onclick=()=>{
 
     if(
-        game.abilityHack&&
-        game.abilitySpeed&&
-        game.abilityFreeze&&
-        !game.abilityCinema&&
-        game.cash>=1e13
-    ){
+        !ownsAllAbilities()||
+        game.abilityCinema
+    )
+        return;
 
-        game.cash-=1e13;
+    buyWithCash(
+        CINEMA_COST,
+        ()=>{
 
-        game.abilityCinema=true;
+            game.abilityCinema=true;
 
-        showMessage(
-            "🎬 ABSOLUTE CIENMA!"
-        );
-
-        saveGame();
-
-        updateUI();
-    }
+            showMessage(
+                "🎬 ABSOLUTE CIENMA!"
+            );
+        }
+    );
 };
 
 cinemaUse.onclick=()=>{
@@ -4903,171 +4848,97 @@ cinemaUse.onclick=()=>{
         performance.now();
 
     if(
-        game.abilityCinema&&
-        now>=cinemaCooldownEnd
-    ){
+        !game.abilityCinema||
+        now<abilityState.cinema.cooldownEnd
+    )
+        return;
 
-        hackActive=true;
-
-        hackEnd=
-            now+10000;
-
-        speedAbilityActive=true;
-
-        speedAbilityEnd=
-            now+15000;
-
-        freezeActive=true;
-
-        freezeEnd=
-            now+3000;
-
-        cinemaCooldownEnd=
-            now+120000;
-
-        showMessage(
-            "🎬 ABSOLUTE CIENMA"
+    for(
+        const ability of ABILITIES
+    )
+        activateAbility(
+            ability,
+            now,
+            false
         );
-    }
+
+    abilityState.cinema.cooldownEnd=
+        now+120000;
+
+    showMessage(
+        "🎬 ABSOLUTE CIENMA"
+    );
 };
 
 function updateAbilities(now){
 
-    if(
-        hackActive&&
-        now>=hackEnd
-    )
-        hackActive=false;
-
-    if(
-        speedAbilityActive&&
-        now>=speedAbilityEnd
-    )
-        speedAbilityActive=false;
-
-    if(
-        freezeActive&&
-        now>=freezeEnd
-    )
-        freezeActive=false;
-
-    const configs=[
-
-        [
-            game.abilityHack,
-            hackCooldownEnd,
-            hackEnd,
-            hackBuy,
-            hackUse,
-            hackCooldown
-        ],
-
-        [
-            game.abilitySpeed,
-            speedAbilityCooldownEnd,
-            speedAbilityEnd,
-            speedAbilityBuy,
-            speedAbilityUse,
-            speedAbilityCooldown
-        ],
-
-        [
-            game.abilityFreeze,
-            freezeCooldownEnd,
-            freezeEnd,
-            freezeBuy,
-            freezeUse,
-            freezeCooldown
-        ]
-    ];
-
     for(
-        const c of configs
+        const ability of ABILITIES
     ){
 
-        const[
-            owned,
-            cooldown,
-            end,
-            buy,
-            use,
-            label
-        ]=c;
+        const state=
+            abilityState[ability.key];
 
-        if(owned){
+        if(
+            state.active&&
+            now>=state.end
+        )
+            state.active=false;
 
-            buy.textContent=
-                "✓ OWNED";
+        if(game[ability.owned]){
 
-            buy.disabled=true;
+            setButton(
+                ability.buy,
+                "✓ OWNED",
+                false
+            );
 
-            use.disabled=
-                now<cooldown;
+            ability.use.disabled=
+                now<state.cooldownEnd;
 
-            if(now<end)
-                label.textContent=
-                    "ACTIVE: "+
-                    timeLeft(end)+
-                    "s";
-
-            else if(
-                now<cooldown
-            )
-                label.textContent=
-                    "Cooldown: "+
-                    timeLeft(cooldown)+
-                    "s";
-
-            else
-                label.textContent=
-                    "Ready";
+            ability.label.textContent=
+                cooldownLabel(
+                    state,
+                    now
+                );
 
         }else{
 
-            buy.textContent=
+            setButton(
+                ability.buy,
                 "Buy — $"+
-                fmt(abilityCost());
+                fmt(abilityCost()),
+                game.cash>=abilityCost()
+            );
 
-            buy.disabled=
-                game.cash<
-                abilityCost();
-
-            use.disabled=true;
+            ability.use.disabled=true;
         }
     }
 
     if(game.abilityCinema){
 
-        cinemaBuy.textContent=
-            "✓ OWNED";
-
-        cinemaBuy.disabled=true;
+        setButton(
+            cinemaBuy,
+            "✓ OWNED",
+            false
+        );
 
         cinemaUse.disabled=
-            now<cinemaCooldownEnd;
+            now<abilityState.cinema.cooldownEnd;
 
         cinemaCooldown.textContent=
-            now<cinemaCooldownEnd
-                ?
-                "Cooldown: "+
-                timeLeft(
-                    cinemaCooldownEnd
-                )+
-                "s"
-                :
-                "Ready";
+            cooldownLabel(
+                abilityState.cinema,
+                now
+            );
 
-    }else if(
-        game.abilityHack&&
-        game.abilitySpeed&&
-        game.abilityFreeze
-    ){
+    }else if(ownsAllAbilities()){
 
-        cinemaBuy.textContent=
-            "Buy — $10T";
-
-        cinemaBuy.disabled=
-            game.cash<1e13;
+        setButton(
+            cinemaBuy,
+            "Buy — $10T",
+            game.cash>=CINEMA_COST
+        );
 
         cinemaUse.disabled=true;
 
@@ -5076,26 +4947,26 @@ function updateAbilities(now){
 
     }else{
 
-        cinemaBuy.textContent=
-            "🔒 Requires all 3 abilities";
+        setButton(
+            cinemaBuy,
+            "🔒 Requires all 3 abilities",
+            false
+        );
 
-        cinemaBuy.disabled=true;
         cinemaUse.disabled=true;
 
         cinemaCooldown.textContent=
             "Locked";
     }
 
-    const active=[];
-
-    if(hackActive)
-        active.push("🏴 HACKED");
-
-    if(speedAbilityActive)
-        active.push("⚡ SPEED");
-
-    if(freezeActive)
-        active.push("🧊 FROZEN");
+    const active=
+        ABILITIES
+            .filter(
+                a=>abilityState[a.key].active
+            )
+            .map(
+                a=>a.activeLabel
+            );
 
     abilityStatus.textContent=
         active.length
@@ -5135,102 +5006,89 @@ adminLoginBtn.onclick=()=>{
     }
 };
 
-addMoneyBtn.onclick=()=>{
+/*
+   Admin buttons all share the same
+   unlock check + persist behaviour.
+*/
+function adminAction(button,apply){
 
-    if(!adminUnlocked)
-        return;
+    button.onclick=()=>{
 
-    const amount=
-        Number(
-            adminMoney.value
-        );
+        if(!adminUnlocked)
+            return;
 
-    if(amount>0)
-        game.cash+=amount;
+        apply();
 
-    updateUI();
+        updateUI();
 
-    saveGame();
-};
+        saveGame();
+    };
+}
 
-setMultiplierBtn.onclick=()=>{
+adminAction(
+    addMoneyBtn,
+    ()=>{
 
-    if(!adminUnlocked)
-        return;
+        const amount=
+            Number(
+                adminMoney.value
+            );
 
-    const amount=
-        Number(
-            adminMultiplier.value
-        );
+        if(amount>0)
+            game.cash+=amount;
+    }
+);
 
-    if(amount>=0)
-        game.adminMultiplier=
-            amount;
+adminAction(
+    setMultiplierBtn,
+    ()=>{
 
-    updateUI();
+        const amount=
+            Number(
+                adminMultiplier.value
+            );
 
-    saveGame();
-};
+        if(amount>=0)
+            game.adminMultiplier=
+                amount;
+    }
+);
 
-maxMoneyBtn.onclick=()=>{
+adminAction(
+    maxMoneyBtn,
+    ()=>{
+        game.cash+=1e9;
+    }
+);
 
-    if(!adminUnlocked)
-        return;
+adminAction(
+    adminRPBtn,
+    ()=>{
+        game.rp+=10000;
+    }
+);
 
-    game.cash+=1e9;
+adminAction(
+    adminWaveBtn,
+    ()=>{
 
-    updateUI();
+        game.wave+=10;
 
-    saveGame();
-};
+        clearEntities();
+    }
+);
 
-adminRPBtn.onclick=()=>{
+adminAction(
+    adminAccuracyBtn,
+    ()=>{
 
-    if(!adminUnlocked)
-        return;
+        game.autoAim=true;
 
-    game.rp+=10000;
+        game.autoAimAccuracy=1;
 
-    updateUI();
-
-    saveGame();
-};
-
-adminWaveBtn.onclick=()=>{
-
-    if(!adminUnlocked)
-        return;
-
-    game.wave+=10;
-
-    enemiesKilled=0;
-
-    enemies=[];
-
-    bullets=[];
-
-    tankShells=[];
-
-    updateUI();
-
-    saveGame();
-};
-
-adminAccuracyBtn.onclick=()=>{
-
-    if(!adminUnlocked)
-        return;
-
-    game.autoAim=true;
-
-    game.autoAimAccuracy=1;
-
-    game.autoAimAccuracyLevel=23;
-
-    updateUI();
-
-    saveGame();
-};
+        game.autoAimAccuracyLevel=23;
+    }
+);
 
 /* =========================================================
    SAVE / LOAD
@@ -5272,34 +5130,24 @@ function loadGame(){
         };
 
         game.fireRate=
-            Math.min(
-                game.shotgun
-                    ?
-                    SHOTGUN_FIRE_CAP
-                    :
-                    MAX_FIRE_RATE,
-                Math.max(
-                    .1,
-                    game.fireRate
-                )
+            clamp(
+                game.fireRate,
+                .1,
+                fireRateCap()
             );
 
         game.bulletSpeed=
-            Math.min(
-                500,
-                Math.max(
-                    1,
-                    game.bulletSpeed
-                )
+            clamp(
+                game.bulletSpeed,
+                1,
+                MAX_BULLET_SPEED
             );
 
         game.shotgunSpread=
-            Math.max(
+            clamp(
+                game.shotgunSpread,
                 3,
-                Math.min(
-                    MAX_PELLETS,
-                    game.shotgunSpread
-                )
+                MAX_PELLETS
             );
 
     }catch(e){
