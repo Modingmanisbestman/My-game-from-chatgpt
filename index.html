@@ -1297,7 +1297,7 @@ Extra Enemies
 
 <button
     class="purple"
-    onclick="saveGame()"
+    onclick="saveGame(true)"
 >
 💾 Save
 </button>
@@ -1449,16 +1449,97 @@ let messageTimer=0;
 
 let adminUnlocked=false;
 
+let saveDeleted=false;
+
 const arena=
     document.getElementById("arena");
 
 const canvas=
     document.getElementById("canvas");
 
+if(!arena||!canvas)
+    throw new Error(
+        "Missing #arena or #canvas element"
+    );
+
 const ctx=
     canvas.getContext("2d");
 
+if(!ctx)
+    throw new Error(
+        "2D canvas context unavailable"
+    );
+
 const keys={};
+
+/* =========================================================
+   ERROR REPORTING
+
+   Every failure funnels through here so nothing is lost:
+   it is logged for developers and shown to the player.
+========================================================= */
+
+function reportError(context,error){
+
+    console.error(
+        context+":",
+        error
+    );
+
+    if(typeof showMessage==="function")
+        showMessage(
+            "⚠️ "+context
+        );
+}
+
+window.addEventListener(
+    "error",
+    e=>{
+        reportError(
+            "Unexpected error",
+            e.error||e.message
+        );
+    }
+);
+
+window.addEventListener(
+    "unhandledrejection",
+    e=>{
+        reportError(
+            "Unhandled promise rejection",
+            e.reason
+        );
+    }
+);
+
+/* =========================================================
+   DOM HELPERS
+========================================================= */
+
+function element(id){
+
+    const el=
+        document.getElementById(id);
+
+    if(!el)
+        reportError(
+            "Missing UI element #"+id,
+            new Error(
+                "element not found"
+            )
+        );
+
+    return el;
+}
+
+function setText(id,text){
+
+    const el=
+        element(id);
+
+    if(el)
+        el.textContent=text;
+}
 
 /* =========================================================
    CANVAS
@@ -3875,7 +3956,10 @@ function setButton(
 ){
 
     const b=
-        document.getElementById(id);
+        element(id);
+
+    if(!b)
+        return;
 
     b.textContent=text;
 
@@ -3909,8 +3993,10 @@ function updateUI(){
     rp.textContent=
         fmt(game.rp);
 
-    multiplier.textContent=
-        multiplier().toFixed(2);
+    setText(
+        "multiplier",
+        multiplier().toFixed(2)
+    );
 
     hpFill.style.width=
         (
@@ -4209,8 +4295,10 @@ function updateUI(){
     const rCost=
         rebirthCost();
 
-    rebirthCost.textContent=
-        fmt(rCost);
+    setText(
+        "rebirthCost",
+        fmt(rCost)
+    );
 
     setButton(
         "rebirthBtn",
@@ -5145,8 +5233,19 @@ addMoneyBtn.onclick=()=>{
             adminMoney.value
         );
 
-    if(amount>0)
-        game.cash+=amount;
+    if(
+        !Number.isFinite(amount)||
+        amount<=0
+    ){
+
+        showMessage(
+            "❌ Enter an amount above 0"
+        );
+
+        return;
+    }
+
+    game.cash+=amount;
 
     updateUI();
 
@@ -5163,9 +5262,20 @@ setMultiplierBtn.onclick=()=>{
             adminMultiplier.value
         );
 
-    if(amount>=0)
-        game.adminMultiplier=
-            amount;
+    if(
+        !Number.isFinite(amount)||
+        amount<0
+    ){
+
+        showMessage(
+            "❌ Enter a multiplier of 0 or more"
+        );
+
+        return;
+    }
+
+    game.adminMultiplier=
+        amount;
 
     updateUI();
 
@@ -5236,7 +5346,64 @@ adminAccuracyBtn.onclick=()=>{
    SAVE / LOAD
 ========================================================= */
 
-function saveGame(){
+/*
+   Returns the stored save string, or null when storage
+   is unavailable (private mode, blocked cookies, ...).
+*/
+function readSave(){
+
+    try{
+
+        return localStorage.getItem(
+            SAVE_KEY
+        );
+
+    }catch(e){
+
+        reportError(
+            "Save could not be read",
+            e
+        );
+
+        return null;
+    }
+}
+
+/*
+   Numbers coming back from a save may be missing,
+   corrupt or NaN; fall back to the default instead of
+   poisoning every later calculation.
+*/
+function num(value,fallback){
+
+    if(typeof value==="number")
+        return Number.isFinite(value)
+            ? value
+            : fallback;
+
+    /*
+       Numeric strings from older saves are still accepted,
+       but null, booleans and blanks are not: coercing them
+       to 0 would quietly wipe the field.
+    */
+    if(
+        typeof value==="string"&&
+        value.trim()!==""
+    ){
+
+        const n=Number(value);
+
+        if(Number.isFinite(n))
+            return n;
+    }
+
+    return fallback;
+}
+
+function saveGame(notify){
+
+    if(saveDeleted)
+        return false;
 
     try{
 
@@ -5245,31 +5412,88 @@ function saveGame(){
             JSON.stringify(game)
         );
 
+        if(notify)
+            showMessage(
+                "💾 SAVED"
+            );
+
+        return true;
+
     }catch(e){
 
-        console.warn(
+        reportError(
             "Save failed",
             e
         );
+
+        return false;
     }
 }
 
 function loadGame(){
 
     const saved=
-        localStorage.getItem(
-            SAVE_KEY
-        );
+        readSave();
 
     if(!saved)
-        return;
+        return false;
+
+    let parsed;
+
+    try{
+
+        parsed=JSON.parse(saved);
+
+    }catch(e){
+
+        keepCorruptSave(
+            saved,
+            "Save file is corrupt",
+            e
+        );
+
+        return false;
+    }
+
+    if(
+        !parsed||
+        typeof parsed!=="object"||
+        Array.isArray(parsed)
+    ){
+
+        keepCorruptSave(
+            saved,
+            "Save file is not valid",
+            new Error(
+                "unexpected save shape: "+
+                typeof parsed
+            )
+        );
+
+        return false;
+    }
+
+    const defaults=game;
 
     try{
 
         game={
-            ...game,
-            ...JSON.parse(saved)
+            ...defaults,
+            ...parsed
         };
+
+        /*
+           Restore numeric sanity before any clamping,
+           otherwise a single bad field turns every
+           derived value into NaN.
+        */
+        for(const key of Object.keys(defaults))
+            if(typeof defaults[key]==="number")
+                game[key]=
+                    num(
+                        game[key],
+                        defaults[key]
+                    );
 
         game.fireRate=
             Math.min(
@@ -5302,10 +5526,44 @@ function loadGame(){
                 )
             );
 
+        return true;
+
     }catch(e){
 
-        console.warn(
-            "Could not load save",
+        game=defaults;
+
+        keepCorruptSave(
+            saved,
+            "Save could not be loaded",
+            e
+        );
+
+        return false;
+    }
+}
+
+/*
+   A save we cannot use is copied aside instead of being
+   overwritten, so progress can still be recovered.
+*/
+function keepCorruptSave(raw,context,error){
+
+    reportError(
+        context,
+        error
+    );
+
+    try{
+
+        localStorage.setItem(
+            SAVE_KEY+":broken",
+            raw
+        );
+
+    }catch(e){
+
+        console.error(
+            "Could not back up broken save:",
             e
         );
     }
@@ -5314,17 +5572,38 @@ function loadGame(){
 function resetGame(){
 
     if(
-        confirm(
+        !confirm(
             "Delete your entire save?"
         )
-    ){
+    )
+        return;
+
+    /*
+       The reload is asynchronous, so block autosave first:
+       otherwise a pending autosave rewrites the save we
+       are deleting and the reset silently does nothing.
+    */
+    saveDeleted=true;
+
+    try{
 
         localStorage.removeItem(
             SAVE_KEY
         );
 
-        location.reload();
+    }catch(e){
+
+        saveDeleted=false;
+
+        reportError(
+            "Save could not be deleted",
+            e
+        );
+
+        return;
     }
+
+    location.reload();
 }
 
 /* =========================================================
@@ -5334,7 +5613,10 @@ function resetGame(){
 setInterval(
     ()=>{
 
-        if(running){
+        if(!running)
+            return;
+
+        try{
 
             game.cash+=
                 Math.max(
@@ -5346,6 +5628,13 @@ setInterval(
                 );
 
             updateUI();
+
+        }catch(e){
+
+            reportError(
+                "Idle income failed",
+                e
+            );
         }
 
     },
@@ -5357,7 +5646,7 @@ setInterval(
 ========================================================= */
 
 setInterval(
-    saveGame,
+    ()=>saveGame(),
     10000
 );
 
@@ -5367,9 +5656,26 @@ setInterval(
 
 function showMessage(text){
 
-    message.textContent=text;
+    /*
+       Resolved directly rather than through element() so
+       reportError() can never recurse through here.
+    */
+    const box=
+        document.getElementById("message");
 
-    message.style.display=
+    if(!box){
+
+        console.warn(
+            "No #message element:",
+            text
+        );
+
+        return;
+    }
+
+    box.textContent=text;
+
+    box.style.display=
         "block";
 
     clearTimeout(
@@ -5379,7 +5685,7 @@ function showMessage(text){
     messageTimer=
         setTimeout(
             ()=>{
-                message.style.display=
+                box.style.display=
                     "none";
             },
             1200
@@ -5392,14 +5698,36 @@ function showMessage(text){
 
 function gameLoop(time){
 
-    if(!running){
+    try{
 
-        requestAnimationFrame(
-            gameLoop
+        stepGame(time);
+
+    }catch(e){
+
+        /*
+           Stop the simulation instead of throwing a new
+           error every frame, but keep the loop alive so
+           the game can be resumed.
+        */
+        running=false;
+
+        reportError(
+            "Game stopped after an error",
+            e
         );
 
-        return;
+        saveGame();
     }
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+function stepGame(time){
+
+    if(!running)
+        return;
 
     const dt=
         Math.min(
@@ -5467,32 +5795,40 @@ function gameLoop(time){
     drawTank();
 
     drawPlayer();
-
-    requestAnimationFrame(
-        gameLoop
-    );
 }
 
 /* =========================================================
    INITIALISE
 ========================================================= */
 
-loadGame();
+try{
 
-game.maxHP=
-    maxHealth();
+    loadGame();
 
-game.hp=
-    Math.min(
-        game.hp,
-        game.maxHP
+    game.maxHP=
+        maxHealth();
+
+    game.hp=
+        Math.min(
+            game.hp,
+            game.maxHP
+        );
+
+    resizeCanvas();
+
+    positionPlayer();
+
+    updateUI();
+
+}catch(e){
+
+    reportError(
+        "Start-up failed",
+        e
     );
 
-resizeCanvas();
-
-positionPlayer();
-
-updateUI();
+    throw e;
+}
 
 </script>
 
